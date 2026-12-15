@@ -1,0 +1,5 @@
+[functions.finalize-onboarding]
+verify_jwt = true
+
+[functions.submit-booking]
+verify_jwt = false

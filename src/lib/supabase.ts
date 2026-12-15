@@ -1,0 +1,24 @@
+import { createClient } from '@supabase/supabase-js'
+
+export const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined
+export const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+
+export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey && !supabaseUrl.includes('YOUR_PROJECT'))
+export const supabase = isSupabaseConfigured ? createClient(supabaseUrl!, supabaseAnonKey!) : null
+
+export function requireSupabase() {
+  if (!supabase) throw new Error('Connect a Supabase project by filling in VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local.')
+  return supabase
+}
+
+export function messageForError(error: unknown) {
+  if (error instanceof Error) return error.message
+  if (typeof error === 'object' && error !== null) {
+    const result = error as { code?: unknown; message?: unknown }
+    if (result.code === '42501') {
+      return 'The database denied access to this account. Apply the WorkPilot API grants migration in Supabase, then refresh.'
+    }
+    if (typeof result.message === 'string' && result.message.trim()) return result.message
+  }
+  return 'Something went wrong. Please try again.'
+}
