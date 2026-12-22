@@ -19,9 +19,12 @@ The initial schema is in `supabase/migrations/202612100001_workpilot_core.sql`. 
 In Supabase Auth:
 
 - Enable email and password sign-in.
-- Set the production and local redirect URLs for `/onboarding` and `/login`.
-- Configure a production SMTP provider so verification, password recovery and booking emails can reach customers.
+- Keep email confirmation enabled. Set the project's Site URL to the production `SITE_URL`, then allow the exact production and local callback URLs ending in `/auth/confirm`.
+- In Authentication → Email Templates → Confirm signup, use the subject in `supabase/templates/confirmation.subject` and HTML in `supabase/templates/confirmation.html`. The template uses Supabase's token-hash link so users can verify on another device or browser.
+- Set the sender name to `Workpilot` and configure a production SMTP provider with a verified sending domain. Add the provider's SPF and DKIM records before sending production mail.
 - Keep email verification enabled before businesses publish their booking pages.
+
+`SITE_URL` is read by Vite during development and builds. Set it to the local app origin for development and the HTTPS production origin in Vercel. The template loads `workpilot-logo.png` from that same origin.
 
 Deploy the public booking Edge Function and set secrets in the Supabase project, never in Vite environment variables:
 
@@ -35,7 +38,7 @@ Supabase provides `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to deployed fun
 
 ## Deploy the web frontend
 
-Import the repository into Vercel, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as project environment variables, and deploy. `vercel.json` rewrites client routes to the Vite entry point. Apply the Supabase migration and deploy the Edge Function before sharing a production booking page.
+Import the repository into Vercel, set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and the HTTPS production `SITE_URL` as project environment variables, and deploy. `vercel.json` rewrites client routes to the Vite entry point. Apply the Supabase migration and deploy the Edge Function before sharing a production booking page.
 
 ## Administrator provisioning
 

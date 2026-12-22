@@ -30,3 +30,23 @@
 .admin-panel .responsive-table table{min-width:1060px}.admin-business-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:270px}.admin-business-actions .complete-action{white-space:nowrap}.admin-archive-action{display:inline-flex;align-items:center;gap:4px;border:1px solid #f2d8d6;border-radius:6px;background:#fff7f6;color:#b94e49;font-size:8px;font-weight:700;padding:6px 8px;white-space:nowrap}.admin-archive-action:hover{background:#ffefed;border-color:#edb9b5}.admin-archive-action:disabled,.admin-business-actions .complete-action:disabled{opacity:.55;cursor:wait}
 @media(max-width:760px){.admin-header{height:auto;min-height:58px;gap:10px;padding:9px 11px;flex-wrap:wrap}.admin-header .eyebrow{display:none}.admin-header .button{padding:8px;font-size:9px}.admin-content{padding:18px 0 35px}.admin-content>.page-heading{padding-inline:2px}.admin-panel{padding:12px}.admin-panel .panel-heading{align-items:flex-start;flex-direction:column}.admin-panel .panel-heading .search-control{max-width:none}.admin-plan-controls{grid-template-columns:1fr 1fr}.admin-plan-save{align-items:flex-start;flex-direction:column}.admin-plan-save .button{width:100%}}
 @media(max-width:390px){.admin-plan-controls{grid-template-columns:1fr}.admin-header .brand{font-size:16px}}
+
+/* Email confirmation */
+.confirm-main{padding-top:64px;padding-bottom:64px}
+.confirm-brand{display:none}
+.confirm-card{width:min(460px,100%);padding:32px;border:1px solid #e9edf4;border-radius:16px;background:#fff;box-shadow:0 20px 55px rgba(22,35,71,.08)}
+.confirm-card h1{font-size:30px;line-height:1.18;margin:12px 0 10px}
+.confirm-card .auth-subtitle{font-size:13px;line-height:1.7;margin-bottom:18px}
+.confirm-icon{width:58px;height:58px;display:grid;place-items:center;border-radius:18px;margin-bottom:19px}
+.confirm-icon-success{background:#eaf8f1;color:#258765}
+.confirm-icon-error{background:#fff3ef;color:#c35c4f}
+.confirm-icon-loading{background:#f0f4ff}
+.confirm-icon-loading .spinner{width:26px;height:26px}
+.confirm-countdown{margin:0 0 18px;color:#78839a;font-size:12px}
+.confirm-countdown strong{color:#263858;font-variant-numeric:tabular-nums}
+.confirm-action{width:100%;min-height:46px;margin-top:10px}
+.confirm-action.button-outline{border-color:#dce2ee}
+.confirm-resend-form{margin-top:20px}
+.confirmation-address{color:#263858;overflow-wrap:anywhere}
+.confirm-help{margin:0 0 13px;color:#8490a4;font-size:11px;line-height:1.6}
+@media(max-width:760px){.confirm-main{padding:78px 18px 34px;justify-content:center}.confirm-brand{display:block;position:absolute;left:23px;top:23px}.confirm-card{padding:25px 21px;border-radius:14px;box-shadow:0 16px 40px rgba(22,35,71,.07)}.confirm-card h1{font-size:27px}}

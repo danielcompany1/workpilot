@@ -4,6 +4,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { supabase } from './lib/supabase'
 const MarketingPage = lazy(() => import('./pages/MarketingPage').then(module => ({ default: module.MarketingPage })))
 const AuthPage = lazy(() => import('./pages/AuthPage').then(module => ({ default: module.AuthPage })))
+const AuthConfirmPage = lazy(() => import('./pages/AuthConfirmPage').then(module => ({ default: module.AuthConfirmPage })))
 const OnboardingPage = lazy(() => import('./pages/OnboardingPage').then(module => ({ default: module.OnboardingPage })))
 const BookingPage = lazy(() => import('./pages/BookingPage').then(module => ({ default: module.BookingPage })))
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then(module => ({ default: module.DashboardPage })))
@@ -38,6 +39,7 @@ export default function App() {
     <Route path="/contact" element={<MarketingPage section="contact" />} />
     <Route path="/login" element={<AuthPage mode="login" />} />
     <Route path="/register" element={<AuthPage mode="register" />} />
+    <Route path="/auth/confirm" element={<AuthConfirmPage />} />
     <Route path="/onboarding" element={<RequireAuth><OnboardingPage /></RequireAuth>} />
     <Route path="/b/:slug" element={<BookingPage />} />
     <Route path="/booking/:reference" element={<BookingPage statusOnly />} />

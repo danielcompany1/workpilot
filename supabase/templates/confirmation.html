@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Verify your Workpilot email</title>
+    <style>
+      @media only screen and (max-width: 600px) {
+        .email-shell { width: 100% !important; }
+        .email-card { padding: 28px 22px !important; }
+        .email-title { font-size: 27px !important; }
+      }
+    </style>
+  </head>
+  <body style="margin:0;padding:0;background:#f5f7fb;font-family:Arial,Helvetica,sans-serif;color:#17213a;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;background:#f5f7fb;">
+      <tr>
+        <td align="center" style="padding:36px 14px;">
+          <table class="email-shell" role="presentation" width="560" cellspacing="0" cellpadding="0" border="0" style="width:560px;max-width:100%;border-collapse:separate;background:#ffffff;border:1px solid #e8ebf2;border-radius:16px;overflow:hidden;">
+            <tr>
+              <td class="email-card" style="padding:38px 42px 32px;">
+                <img src="{{ .SiteURL }}/workpilot-logo.png" width="204" height="48" alt="Workpilot" style="display:block;width:204px;height:auto;max-width:100%;border:0;margin:0 0 30px;">
+                <p style="margin:0 0 9px;color:#5b6a88;font-size:11px;font-weight:700;letter-spacing:1.7px;text-transform:uppercase;">WELCOME TO WORKPILOT</p>
+                <h1 class="email-title" style="margin:0 0 14px;color:#111c38;font-size:32px;line-height:1.2;letter-spacing:-.7px;">Welcome, {{ .Data.full_name }}.</h1>
+                <p style="margin:0 0 25px;color:#65728a;font-size:15px;line-height:1.65;">Workpilot keeps your bookings, customers and jobs together in one simple workspace.</p>
+                <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:separate;margin:0 0 24px;">
+                  <tr>
+                    <td align="center" bgcolor="#3867f4" style="border-radius:9px;">
+                      <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=email" target="_blank" style="display:inline-block;padding:15px 24px;border:1px solid #3867f4;border-radius:9px;color:#ffffff;background:#3867f4;font-size:15px;font-weight:700;line-height:1.2;text-decoration:none;">Verify my email</a>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:0 0 8px;color:#78839a;font-size:12px;line-height:1.6;">If the button does not open, copy and paste this link into your browser:</p>
+                <p style="margin:0 0 24px;font-size:12px;line-height:1.6;word-break:break-all;"><a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=email" style="color:#3867f4;text-decoration:underline;">{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=email</a></p>
+                <p style="margin:0;padding-top:20px;border-top:1px solid #edf0f5;color:#8993a7;font-size:12px;line-height:1.6;">If you didn't create this account, you can safely ignore this email.</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:18px 42px;background:#fafbfe;border-top:1px solid #edf0f5;color:#929bad;font-size:11px;line-height:1.6;">
+                <strong style="color:#5b6881;">Workpilot</strong> · A calmer way to manage service business work.<br>
+                <a href="{{ .SiteURL }}" style="color:#71809a;text-decoration:underline;">Visit Workpilot</a> &nbsp;·&nbsp; <a href="mailto:hello@workpilot.app" style="color:#71809a;text-decoration:underline;">Contact support</a>
+              </td>
+            </tr>
+          </table>
+          <p style="margin:17px 0 0;color:#a2aabb;font-size:10px;line-height:1.5;">© Workpilot. Helping service businesses stay organised.</p>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
