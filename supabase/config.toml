@@ -6,3 +6,6 @@ verify_jwt = false
 
 [functions.admin-user-management]
 verify_jwt = true
+
+[functions.invite-business-member]
+verify_jwt = true

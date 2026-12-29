@@ -19,16 +19,19 @@ export function requireSupabase() {
 }
 
 export function messageForError(error: unknown) {
-  if (error instanceof Error) return error.message
   if (typeof error === 'object' && error !== null) {
     const result = error as { code?: unknown; message?: unknown }
     if (result.code === '42501') {
-      return 'The database denied access. Apply all pending WorkPilot Supabase migrations, then refresh. If this continues, check that this account is an active member of the workspace.'
+      return 'You do not have permission to do that in this workspace. Check your team role or ask an owner for help.'
     }
     if (result.code === '42703' || result.code === 'PGRST204') {
-      return 'The database is missing a WorkPilot field. Apply all pending Supabase migrations, then refresh.'
+      return 'This WorkPilot update is not ready in the database yet. Apply the latest Supabase migration, then refresh.'
     }
-    if (typeof result.message === 'string' && result.message.trim()) return result.message
+    if (result.code === '23505') return 'That value is already in use. Choose a different one and try again.'
+    if (result.code === '23503') return 'Choose a related record from this workspace and try again.'
+    if (result.code === '23514' || result.code === '22P02') return 'One of the details is not valid. Check the form and try again.'
+    if (result.code === 'PGRST116') return 'That record could not be found. Refresh the page and try again.'
   }
+  if (error instanceof Error && error.message.startsWith('Connect a Supabase project')) return error.message
   return 'Something went wrong. Please try again.'
 }

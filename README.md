@@ -19,12 +19,12 @@ The initial schema is in `supabase/migrations/202612100001_workpilot_core.sql`. 
 In Supabase Auth:
 
 - Enable email and password sign-in.
-- Keep email confirmation enabled. Set the project's Site URL to the production `SITE_URL`, then allow the exact production and local callback URLs ending in `/auth/confirm`.
+- Keep email confirmation enabled. Set the project's Site URL to the production `SITE_URL`, then allow the exact production and local callback URLs ending in `/auth/confirm` and `/app`.
 - In Authentication → Email Templates → Confirm signup, use the subject in `supabase/templates/confirmation.subject` and HTML in `supabase/templates/confirmation.html`. The template uses Supabase's token-hash link so users can verify on another device or browser.
 - Set the sender name to `Workpilot` and configure a production SMTP provider with a verified sending domain. Add the provider's SPF and DKIM records before sending production mail.
 - Keep email verification enabled before businesses publish their booking pages.
 
-The platform admin page lists the user profiles counted by its Users total. Run `supabase db push` and `supabase functions deploy admin-user-management` to enable account controls. Suspending blocks future sign-ins and, through RLS, blocks access from existing sessions. Deleting an account uses Supabase's irreversible soft-delete mode: sign-in is disabled and business records are retained. A signed-in admin cannot manage their own account or another platform-admin account from this screen. The Jobs page supports free-form job types and has no application-level record cap; `supabase db push` applies its job metadata, status, priority, and API privilege migration.
+The platform admin page lists the user profiles counted by its Users total. Run `supabase db push` and `supabase functions deploy admin-user-management` to enable account controls. Suspending blocks future sign-ins and, through RLS, blocks access from existing sessions. Deleting an account uses Supabase's irreversible soft-delete mode: sign-in is disabled and business records are retained. A signed-in admin cannot manage their own account or another platform-admin account from this screen. The Jobs page supports free-form job types and has no application-level record cap. Migration `202612290003_workpilot_workspace_workflows.sql` safely adds the job fields if they are missing, validates the UI statuses and priorities, grants the existing RLS-protected workspace workflows, adds job save and team lookup functions, and reloads the PostgREST schema cache.
 
 `SITE_URL` is read by Vite during development and builds. Set it to the local app origin for development and the HTTPS production origin in Vercel. The template loads `workpilot-logo.png` from that same origin.
 
@@ -33,7 +33,8 @@ Deploy the public booking Edge Function and set secrets in the Supabase project,
 ```sh
 supabase functions deploy finalize-onboarding
 supabase functions deploy submit-booking --no-verify-jwt
-supabase secrets set RESEND_API_KEY=... EMAIL_FROM='WorkPilot <bookings@example.com>' PUBLIC_APP_URL=https://your-production-domain
+supabase functions deploy invite-business-member
+supabase secrets set RESEND_API_KEY=... EMAIL_FROM='WorkPilot <bookings@example.com>' SITE_URL=https://your-production-domain
 ```
 
 Supabase provides `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to deployed functions. `submit-booking` checks the public business and service, validates E.164 phone numbers, enforces working hours and booking windows, applies an IP rate limit, stores images privately, writes a single tenant booking, creates notification records and sends email / Expo push messages when those providers are configured. The customer acknowledgement email requires a verified Resend sender. Without that secret, the booking is still saved and the web dashboard still updates; the success screen says the email was not sent.
@@ -44,7 +45,7 @@ Import the repository into Vercel, set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_
 
 ## Administrator provisioning
 
-The `/admin` route only calls the protected `admin_overview()` function. Ordinary accounts cannot grant themselves the administrator role: `platform_role` is not included in the authenticated profile update grant. Provision the first platform administrator from the Supabase SQL editor after their account has been verified:
+The `/admin` route calls protected administrator functions. Ordinary accounts cannot grant themselves the administrator role: `platform_role` is not included in the authenticated profile update grant. Provision the first platform administrator from the Supabase SQL editor after their account has been verified:
 
 ```sql
 update public.profiles
@@ -52,13 +53,13 @@ set platform_role = 'admin'
 where id = (select id from auth.users where email = 'admin@example.com');
 ```
 
-Keep this operation restricted to trusted project administrators. The initial web UI currently exposes aggregate platform statistics; business search, suspension, support management and plan editing still need their admin screens.
+Keep this operation restricted to trusted project administrators. The platform admin page includes registered user and business lists, account suspension/removal, business page activation, suspension/archive controls, and country plan pricing.
 
 ## Current web scope
 
-Implemented web paths include marketing pages, email/password account flows and recovery, resumable country-aware onboarding, public booking requests, private photo uploads, secure booking status links, provider booking actions, job creation when a booking is accepted, service management, live booking refresh, customer and business record views, payment/expense reporting, and an admin screen for business search, suspension, and country plan pricing/limits. The database migration defines the broader multi-tenant records and RLS boundaries for jobs, quotes, invoices, payments, expenses, team membership, subscriptions and audit logs.
+Implemented web paths include marketing, features, pricing, Terms and Privacy pages; email/password account flows; resumable onboarding; public booking requests; service management; job create/edit/list; quote, invoice, payment and expense create/edit/view; team details and invitations; owner business profile editing; and platform administration. Tenant reads and writes remain constrained by the existing RLS policies.
 
-The current UI does not yet implement the full quote-to-invoice workflow, invoice PDFs, payment and expense capture forms, payment provider checkout/webhooks, staff invitation emails/permission editor, plan purchase/renewal, support tools, or every settings edit. These are not simulated in the app. Mobile development remains deferred until the web acceptance checklist below is run against the configured cloud project.
+Invoice PDFs, payment provider checkout/webhooks, plan purchase/renewal and support tools are not included in the current web scope. Mobile development remains deferred until the web acceptance checklist below is run against the configured cloud project.
 
 ## Verification
 

@@ -102,9 +102,9 @@ Deno.serve(async (request) => {
 })
 
 async function sendAcknowledgement(client:any,business:any,service:any,reference:string,customerName:string,customerEmail:string,statusToken:string){
-  const apiKey=Deno.env.get('RESEND_API_KEY');const from=Deno.env.get('EMAIL_FROM');const appUrl=Deno.env.get('PUBLIC_APP_URL')||'https://workpilot.app'
-  if(!apiKey||!from)return false
-  const safeName=clean(customerName);const statusUrl=`${appUrl.replace(/\/$/,'')}/booking/${statusToken}`
+  const apiKey=Deno.env.get('RESEND_API_KEY');const from=Deno.env.get('EMAIL_FROM');const appUrl=Deno.env.get('SITE_URL')?.trim().replace(/\/+$/,'')
+  if(!apiKey||!from||!appUrl)return false
+  const safeName=clean(customerName);const statusUrl=`${appUrl}/booking/${statusToken}`
   try{const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json'},body:JSON.stringify({from,to:[customerEmail],subject:`Booking request received · ${business.name}`,html:`<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#17213a"><h1 style="font-size:22px">Your request is with ${clean(business.name)}</h1><p>Hi ${safeName}, we received your request for <b>${clean(service.name)}</b>.</p><p>Reference: <b>${reference}</b></p><p>The business will confirm the appointment with you. You can check the request status using the secure link below.</p><p><a href="${statusUrl}" style="display:inline-block;background:#3867f4;color:#fff;padding:12px 16px;border-radius:7px;text-decoration:none">View booking status</a></p></div>`})});if(!response.ok){console.error('Customer acknowledgement email failed',await response.text());return false}return true}catch(error){console.error('Customer acknowledgement email failed',error);return false}
 }
 async function sendProviderEmail(client:any,business:any,service:any,reference:string,customerName:string,customerEmail:string,preferred:Date,timezone:string){
@@ -112,9 +112,10 @@ async function sendProviderEmail(client:any,business:any,service:any,reference:s
   let recipient=business.email as string|null
   if(!recipient){const {data}=await client.auth.admin.getUserById(business.owner_id);recipient=data.user?.email||null}
   if(!recipient)return
-  const appUrl=Deno.env.get('PUBLIC_APP_URL')||'https://workpilot.app'
+  const appUrl=Deno.env.get('SITE_URL')?.trim().replace(/\/+$/,'')
+  if(!appUrl)return
   const preferredLocal=new Intl.DateTimeFormat(undefined,{dateStyle:'full',timeStyle:'short',timeZone:timezone}).format(preferred)
-  try{const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json'},body:JSON.stringify({from,to:[recipient],subject:`New booking request · ${business.name}`,html:`<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#17213a"><h1 style="font-size:22px">New booking request</h1><p>${clean(business.name)} received a new booking request.</p><p><b>Customer:</b> ${clean(customerName)}<br><b>Service:</b> ${clean(service.name)}<br><b>Preferred date:</b> ${clean(preferredLocal)}<br><b>Email:</b> ${clean(customerEmail)}<br><b>Reference:</b> ${reference}</p><p><a href="${appUrl.replace(/\/$/,'')}/app/bookings">Open WorkPilot bookings</a></p></div>`})});if(!response.ok)console.error('Provider notification email failed',await response.text())}catch(error){console.error('Provider notification email failed',error)}
+  try{const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json'},body:JSON.stringify({from,to:[recipient],subject:`New booking request · ${business.name}`,html:`<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#17213a"><h1 style="font-size:22px">New booking request</h1><p>${clean(business.name)} received a new booking request.</p><p><b>Customer:</b> ${clean(customerName)}<br><b>Service:</b> ${clean(service.name)}<br><b>Preferred date:</b> ${clean(preferredLocal)}<br><b>Email:</b> ${clean(customerEmail)}<br><b>Reference:</b> ${reference}</p><p><a href="${appUrl}/app/bookings">Open WorkPilot bookings</a></p></div>`})});if(!response.ok)console.error('Provider notification email failed',await response.text())}catch(error){console.error('Provider notification email failed',error)}
 }
 async function sendProviderPush(client:any,businessId:string,bookingId:string,reference:string,customerName:string,serviceName:string,preferred:Date){
   const {data:members}=await client.from('business_members').select('user_id').eq('business_id',businessId).eq('invite_status','active').in('role',['owner','manager'])

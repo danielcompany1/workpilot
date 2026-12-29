@@ -177,5 +177,5 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     </form>
     <div className="auth-switch">{resetMode ? <Link to="/login">Back to log in</Link> : forgot ? <button onClick={() => { setForgot(false); setNotice('') }} disabled={busy}>Back to log in</button> : mode === 'register' ? <>Already have an account? <Link to="/login">Log in</Link></> : <>New to WorkPilot? <Link to="/register">Create an account</Link></>}</div>
     {!isSupabaseConfigured && <div className="setup-hint"><b>Cloud setup required</b><span>Authentication is powered by Supabase. Add the project keys in <code>.env.local</code> to enable account access.</span></div>}
-  </section><span className="auth-legal">By continuing, you agree to our <a href="mailto:hello@workpilot.app?subject=Terms">Terms</a> and <a href="mailto:hello@workpilot.app?subject=Privacy">Privacy Policy</a>.</span></main></div>
+  </section><span className="auth-legal">By continuing, you agree to our <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link>.</span></main></div>
 }

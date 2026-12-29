@@ -9,6 +9,11 @@ const AuthConfirmPage = lazy(() => import('./pages/AuthConfirmPage').then(module
 const OnboardingPage = lazy(() => import('./pages/OnboardingPage').then(module => ({ default: module.OnboardingPage })))
 const BookingPage = lazy(() => import('./pages/BookingPage').then(module => ({ default: module.BookingPage })))
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then(module => ({ default: module.DashboardPage })))
+const FeaturesPage = lazy(() => import('./pages/SitePages').then(module => ({ default: module.FeaturesPage })))
+const PricingPage = lazy(() => import('./pages/SitePages').then(module => ({ default: module.PricingPage })))
+const TermsPage = lazy(() => import('./pages/SitePages').then(module => ({ default: module.TermsPage })))
+const PrivacyPage = lazy(() => import('./pages/SitePages').then(module => ({ default: module.PrivacyPage })))
+const NotFoundPage = lazy(() => import('./pages/SitePages').then(module => ({ default: module.NotFoundPage })))
 
 type AuthValue = { session: Session | null; ready: boolean }
 const AuthContext = createContext<AuthValue>({ session: null, ready: false })
@@ -68,10 +73,12 @@ export default function App() {
 
   return <AuthContext.Provider value={{ session, ready }}><Suspense fallback={<div className="auth-loading"><span className="spinner"/> Loading WorkPilot</div>}><Routes>
     <Route path="/" element={<MarketingPage />} />
-    <Route path="/pricing" element={<MarketingPage section="pricing" />} />
-    <Route path="/features" element={<MarketingPage section="features" />} />
+    <Route path="/pricing" element={<PricingPage />} />
+    <Route path="/features" element={<FeaturesPage />} />
     <Route path="/about" element={<MarketingPage section="about" />} />
     <Route path="/contact" element={<MarketingPage section="contact" />} />
+    <Route path="/terms" element={<TermsPage />} />
+    <Route path="/privacy" element={<PrivacyPage />} />
     <Route path="/login" element={<AuthPage mode="login" />} />
     <Route path="/register" element={<AuthPage mode="register" />} />
     <Route path="/auth/confirm" element={<AuthConfirmPage />} />
@@ -80,6 +87,6 @@ export default function App() {
     <Route path="/booking/:reference" element={<BookingPage statusOnly />} />
     <Route path="/app/*" element={<RequireAuth><DashboardPage /></RequireAuth>} />
     <Route path="/admin/*" element={<RequireAuth><DashboardPage admin /></RequireAuth>} />
-    <Route path="*" element={<MarketingPage />} />
+    <Route path="*" element={<NotFoundPage />} />
   </Routes></Suspense></AuthContext.Provider>
 }
