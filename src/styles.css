@@ -50,3 +50,14 @@
 .confirmation-address{color:#263858;overflow-wrap:anywhere}
 .confirm-help{margin:0 0 13px;color:#8490a4;font-size:11px;line-height:1.6}
 @media(max-width:760px){.confirm-main{padding:78px 18px 34px;justify-content:center}.confirm-brand{display:block;position:absolute;left:23px;top:23px}.confirm-card{padding:25px 21px;border-radius:14px;box-shadow:0 16px 40px rgba(22,35,71,.07)}.confirm-card h1{font-size:27px}}
+.account-access-message{width:min(460px,100%);padding:30px;margin:0 auto}
+.account-access-message .brand{margin-bottom:24px}
+.account-access-message h1{font-size:27px;margin:12px 0 9px}
+.account-access-message p{color:#78839a;font-size:13px;line-height:1.7;margin-bottom:20px}
+.admin-user-count{display:inline-grid;place-items:center;vertical-align:3px;min-width:24px;height:24px;margin-left:5px;border-radius:99px;background:#eef2ff;color:#4265ca;font-family:'DM Sans',sans-serif;font-size:11px;letter-spacing:0}
+.admin-user-actions{display:flex;align-items:center;gap:6px;min-width:190px}
+.admin-user-actions .complete-action{white-space:nowrap}
+.admin-user-note{font-size:9px;color:#8993a6}
+.status-suspended{background:#fff4e7;color:#a97028}
+.status-removed{background:#fff0ef;color:#ad403b}
+@media(max-width:760px){.account-access-message{padding:23px 18px}.admin-user-actions{min-width:180px}}

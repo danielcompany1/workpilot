@@ -19,6 +19,7 @@ function authErrorMessage(error: unknown) {
   if (code === 'email_not_confirmed') return 'Please verify your email address before logging in. Check your inbox and spam folder, or request a new confirmation email below.'
   if (code === 'invalid_credentials') return 'The email or password was not recognized. Check your details and try again.'
   if (code === 'user_already_exists') return 'An account with this email already exists. Log in or reset your password.'
+  if (code === 'user_banned') return 'This account has been suspended. Contact WorkPilot support for help.'
   if (code === 'over_email_send_rate_limit' || code === 'email_send_rate_limit_exceeded') return 'Too many emails have been requested. Wait a little while and try again.'
   if (error instanceof ZodError) return error.issues[0]?.message || 'Check the information you entered.'
   if (error instanceof Error && error.constructor === Error) return error.message

@@ -1,6 +1,7 @@
 import { createContext, lazy, Suspense, useContext, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Brand } from './components/Brand'
 import { supabase } from './lib/supabase'
 const MarketingPage = lazy(() => import('./pages/MarketingPage').then(module => ({ default: module.MarketingPage })))
 const AuthPage = lazy(() => import('./pages/AuthPage').then(module => ({ default: module.AuthPage })))
@@ -16,8 +17,42 @@ export const useAuth = () => useContext(AuthContext)
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { session, ready } = useAuth()
   const location = useLocation()
+  const [accountAccess, setAccountAccess] = useState<{ userId: string; state: 'active' | 'suspended' | 'removed' | 'unavailable' } | null>(null)
+
+  useEffect(() => {
+    if (!session || !supabase) {
+      setAccountAccess(null)
+      return
+    }
+    const client = supabase
+    let current = true
+    const userId = session.user.id
+    setAccountAccess(null)
+    const checkAccess = async () => {
+      const { data, error } = await client.from('profiles').select('account_suspended,account_removed_at').eq('id', userId).maybeSingle()
+      if (!current) return
+      if (error || !data) {
+        const code = 'code' in (error || {}) ? String((error as { code?: unknown }).code) : ''
+        const message = error?.message?.toLowerCase() || ''
+        const accountFieldsNotDeployed = code === '42703' || code === 'PGRST204' || message.includes('account_suspended') || message.includes('account_removed_at')
+        setAccountAccess({ userId, state: accountFieldsNotDeployed ? 'active' : 'unavailable' })
+      } else if (data.account_removed_at) {
+        setAccountAccess({ userId, state: 'removed' })
+      } else if (data.account_suspended) {
+        setAccountAccess({ userId, state: 'suspended' })
+      } else {
+        setAccountAccess({ userId, state: 'active' })
+      }
+    }
+    void checkAccess()
+    const timer = window.setInterval(() => void checkAccess(), 30_000)
+    return () => { current = false; window.clearInterval(timer) }
+  }, [session?.user.id])
+
   if (!ready) return <div className="auth-loading"><span className="spinner" /> Loading WorkPilot</div>
   if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  if (!accountAccess || accountAccess.userId !== session.user.id) return <div className="auth-loading"><span className="spinner" /> Checking account access</div>
+  if (accountAccess.state !== 'active') return <div className="auth-layout"><main className="auth-main"><section className="panel account-access-message"><Brand/><span className="eyebrow">ACCOUNT ACCESS</span><h1>{accountAccess.state === 'removed' ? 'This account was removed' : accountAccess.state === 'suspended' ? 'This account is suspended' : 'Account access is unavailable'}</h1><p>{accountAccess.state === 'removed' ? 'This WorkPilot account has been removed. Contact WorkPilot support if you believe this was a mistake.' : accountAccess.state === 'suspended' ? 'This WorkPilot account is currently suspended. Contact WorkPilot support for help.' : 'We could not check this account right now. Refresh the page, or contact WorkPilot support if this continues.'}</p><button className="button button-outline" onClick={() => void supabase?.auth.signOut()}>Log out</button></section></main></div>
   return <>{children}</>
 }
 

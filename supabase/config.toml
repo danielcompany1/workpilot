@@ -3,3 +3,6 @@ verify_jwt = true
 
 [functions.submit-booking]
 verify_jwt = false
+
+[functions.admin-user-management]
+verify_jwt = true
