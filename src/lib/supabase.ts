@@ -23,7 +23,7 @@ export function messageForError(error: unknown) {
   if (typeof error === 'object' && error !== null) {
     const result = error as { code?: unknown; message?: unknown }
     if (result.code === '42501') {
-      return 'The database denied access to this account. Apply the WorkPilot API grants migration in Supabase, then refresh.'
+      return 'The database denied access. Apply all pending WorkPilot Supabase migrations, then refresh. If this continues, check that this account is an active member of the workspace.'
     }
     if (typeof result.message === 'string' && result.message.trim()) return result.message
   }

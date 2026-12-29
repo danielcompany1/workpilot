@@ -24,7 +24,7 @@ In Supabase Auth:
 - Set the sender name to `Workpilot` and configure a production SMTP provider with a verified sending domain. Add the provider's SPF and DKIM records before sending production mail.
 - Keep email verification enabled before businesses publish their booking pages.
 
-The platform admin page lists the user profiles counted by its Users total. Run `supabase db push` and `supabase functions deploy admin-user-management` to enable account controls. Suspending blocks future sign-ins and, through RLS, blocks access from existing sessions. Deleting an account uses Supabase's irreversible soft-delete mode: sign-in is disabled and business records are retained. A signed-in admin cannot manage their own account or another platform-admin account from this screen.
+The platform admin page lists the user profiles counted by its Users total. Run `supabase db push` and `supabase functions deploy admin-user-management` to enable account controls. Suspending blocks future sign-ins and, through RLS, blocks access from existing sessions. Deleting an account uses Supabase's irreversible soft-delete mode: sign-in is disabled and business records are retained. A signed-in admin cannot manage their own account or another platform-admin account from this screen. The Jobs page supports free-form job types and has no application-level record cap; `supabase db push` applies its job metadata, status, priority, and API privilege migration.
 
 `SITE_URL` is read by Vite during development and builds. Set it to the local app origin for development and the HTTPS production origin in Vercel. The template loads `workpilot-logo.png` from that same origin.
 
