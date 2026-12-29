@@ -25,6 +25,9 @@ export function messageForError(error: unknown) {
     if (result.code === '42501') {
       return 'The database denied access. Apply all pending WorkPilot Supabase migrations, then refresh. If this continues, check that this account is an active member of the workspace.'
     }
+    if (result.code === '42703' || result.code === 'PGRST204') {
+      return 'The database is missing a WorkPilot field. Apply all pending Supabase migrations, then refresh.'
+    }
     if (typeof result.message === 'string' && result.message.trim()) return result.message
   }
   return 'Something went wrong. Please try again.'

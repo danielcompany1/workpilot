@@ -90,4 +90,6 @@
 .job-create-modal{max-height:min(88vh,760px);overflow:auto}
 .job-create-modal .modal-heading{align-items:flex-start}
 .job-create-modal .modal-heading p{margin:6px 0 0;color:#8490a4;font-size:10px}
+.job-migration-hint{margin:0 0 12px;font-size:10px;line-height:1.5}
+.job-migration-hint code{background:#eef2fb;border-radius:4px;padding:2px 4px;font-size:9px}
 @media(max-width:760px){.jobs-panel{padding:12px}.jobs-controls{grid-template-columns:1fr 1fr}.jobs-controls .search-control{grid-column:1/-1}.job-card{grid-template-columns:1fr;gap:11px;padding:12px}.job-status-control{max-width:220px}.job-delete{font-size:8px}.jobs-total{text-align:left}.job-create-modal{padding:17px}}
