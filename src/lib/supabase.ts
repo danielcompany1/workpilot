@@ -11,7 +11,17 @@ export function siteUrlFor(path: string) {
 }
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey && !supabaseUrl.includes('YOUR_PROJECT'))
-export const supabase = isSupabaseConfigured ? createClient(supabaseUrl!, supabaseAnonKey!) : null
+if (isSupabaseConfigured && typeof window !== 'undefined') {
+  try {
+    const projectRef = new URL(supabaseUrl!).hostname.split('.')[0]
+    window.localStorage.removeItem(`sb-${projectRef}-auth-token`)
+  } catch {
+    // A browser may disable persistent storage; Supabase will report auth errors safely.
+  }
+}
+export const supabase = isSupabaseConfigured ? createClient(supabaseUrl!, supabaseAnonKey!, {
+  auth: typeof window === 'undefined' ? undefined : { storage: window.sessionStorage, storageKey: 'workpilot-auth-token' },
+}) : null
 
 export function requireSupabase() {
   if (!supabase) throw new Error('Connect a Supabase project by filling in VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local.')

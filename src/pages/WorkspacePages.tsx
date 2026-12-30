@@ -12,7 +12,7 @@ type TeamMember = { user_id: string; full_name: string; email: string | null; ro
 const financialNames: Record<FinancialKind, string> = { quotes: 'Quote', invoices: 'Invoice', payments: 'Payment', expenses: 'Expense' }
 const financialStatuses: Record<FinancialKind, string[]> = {
   quotes: ['draft', 'sent', 'accepted', 'declined', 'expired', 'converted'],
-  invoices: ['draft', 'sent', 'part_paid', 'paid', 'overdue', 'void'],
+  invoices: ['draft', 'sent', 'overdue', 'void'],
   payments: ['pending', 'received', 'refunded', 'failed'],
   expenses: [],
 }
@@ -88,6 +88,7 @@ function FinanceForm({ kind, business, customers, invoices, record, onClose, onS
     if ((kind === 'quotes' || kind === 'invoices') && !form.number.trim()) { setError(`Enter a ${headingFor(kind).toLowerCase()} number.`); return }
     if (kind === 'expenses' && (!form.category.trim() || !form.description.trim())) { setError('Add an expense category and description.'); return }
     const minor = Math.round(numericAmount * 100)
+    if (!Number.isSafeInteger(minor) || minor > 9_000_000_000_000) { setError('Enter an amount below the supported limit.'); return }
     if (kind === 'invoices' && record && minor < Number(record.amount_paid_minor || 0)) { setError('The invoice total cannot be lower than payments already recorded.'); return }
     const common = { business_id: business.id, currency, notes: form.notes.trim() || null }
     let values: Record<string, unknown>
@@ -111,7 +112,8 @@ function FinanceForm({ kind, business, customers, invoices, record, onClose, onS
     {kind === 'payments' && <label>Invoice <span className="optional-label">Optional</span><select value={form.invoiceId} onChange={event => patch('invoiceId', event.target.value)}><option value="">No linked invoice</option>{invoices.map(invoice => <option key={invoice.id} value={invoice.id}>{invoice.number} · {formatAmount(invoice.total_minor, invoice.currency)}</option>)}</select></label>}
     {kind === 'expenses' && <><label>Category<input value={form.category} onChange={event => patch('category', event.target.value)} placeholder="Materials, travel, equipment…" required/></label><label>Description<input value={form.description} onChange={event => patch('description', event.target.value)} required/></label></>}
     <label>Amount ({currency})<input inputMode="decimal" value={form.amount} onChange={event => patch('amount', event.target.value)} placeholder="0.00" required/></label>
-    {(kind === 'quotes' || kind === 'invoices' || kind === 'payments') && <label>Status<select value={form.status} onChange={event => patch('status', event.target.value)}>{financialStatuses[kind].map(status => <option key={status} value={status}>{status.replace(/_/g, ' ')}</option>)}</select></label>}
+    {(kind === 'quotes' || kind === 'payments' || (kind === 'invoices' && !['paid', 'part_paid'].includes(record?.status || ''))) && <label>Status<select value={form.status} onChange={event => patch('status', event.target.value)}>{financialStatuses[kind].map(status => <option key={status} value={status}>{status.replace(/_/g, ' ')}</option>)}</select></label>}
+    {kind === 'invoices' && ['paid', 'part_paid'].includes(record?.status || '') && <div className="alert alert-info">Invoice payment status is updated from recorded payments.</div>}
     {kind === 'payments' && <label>Method<select value={form.method} onChange={event => patch('method', event.target.value)}>{['cash','bank_transfer','card_elsewhere','stripe','paystack','flutterwave','other'].map(method => <option key={method} value={method}>{method.replace(/_/g, ' ')}</option>)}</select></label>}
     <label>{kind === 'quotes' ? 'Valid until' : kind === 'invoices' ? 'Due date' : kind === 'payments' ? 'Received date' : 'Spent on'}<input type="date" value={form.date} onChange={event => patch('date', event.target.value)} required/></label>
     {kind !== 'expenses' && <label>Notes <span className="optional-label">Optional</span><textarea rows={3} value={form.notes} onChange={event => patch('notes', event.target.value)} placeholder="Add context for this record"/></label>}

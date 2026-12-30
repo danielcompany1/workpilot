@@ -1,8 +1,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4'
 import { isValidPhoneNumber, parsePhoneNumber } from 'npm:libphonenumber-js@1.11.20/max'
-import { z } from 'npm:zod@3.24.1'
+import { z } from 'npm:zod@4.6.7'
+import { preflight, readBoundedJson, respond } from '../_shared/http.ts'
 
-const corsHeaders={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'}
 const countries=['GB','US','NG'] as const
 const statesNG=['Abia','Adamawa','Akwa Ibom','Anambra','Bauchi','Bayelsa','Benue','Borno','Cross River','Delta','Ebonyi','Edo','Ekiti','Enugu','FCT','Gombe','Imo','Jigawa','Kaduna','Kano','Katsina','Kebbi','Kogi','Kwara','Lagos','Nasarawa','Niger','Ogun','Ondo','Osun','Oyo','Plateau','Rivers','Sokoto','Taraba','Yobe','Zamfara']
 const statesUS=['Alabama','Alaska','Arizona','Arkansas','California','Colorado','Connecticut','Delaware','Florida','Georgia','Hawaii','Idaho','Illinois','Indiana','Iowa','Kansas','Kentucky','Louisiana','Maine','Maryland','Massachusetts','Michigan','Minnesota','Mississippi','Missouri','Montana','Nebraska','Nevada','New Hampshire','New Jersey','New Mexico','New York','North Carolina','North Dakota','Ohio','Oklahoma','Oregon','Pennsylvania','Rhode Island','South Carolina','South Dakota','Tennessee','Texas','Utah','Vermont','Virginia','Washington','West Virginia','Wisconsin','Wyoming','District of Columbia']
@@ -25,24 +25,31 @@ const payloadSchema=z.object({
 })
 
 Deno.serve(async request=>{
-  if(request.method==='OPTIONS')return new Response('ok',{headers:corsHeaders})
-  if(request.method!=='POST')return respond(405,{error:'Method not allowed.'})
+  if(request.method==='OPTIONS')return preflight(request)
+  if(request.method!=='POST')return respond(request,405,{error:'Method not allowed.'})
   const url=Deno.env.get('SUPABASE_URL');const anonKey=Deno.env.get('SUPABASE_ANON_KEY');const authorization=request.headers.get('authorization')
-  if(!url||!anonKey||!authorization?.startsWith('Bearer '))return respond(401,{error:'Sign in to finish business setup.'})
+  if(!url||!anonKey||!authorization?.startsWith('Bearer '))return respond(request,401,{error:'Sign in to finish business setup.'})
   const accessToken=authorization.slice('Bearer '.length)
   const userClient=createClient(url,anonKey,{global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false}})
   try{
     const {data:userData,error:userError}=await userClient.auth.getUser(accessToken)
-    if(userError||!userData.user)return respond(401,{error:'Your session has expired. Log in and try again.'})
-    const body=await request.json();const parsed=payloadSchema.safeParse(body.payload)
-    if(!parsed.success)return respond(400,{error:parsed.error.issues[0]?.message||'Check the business setup details.'})
+    if(userError||!userData.user)return respond(request,401,{error:'Your session has expired. Log in and try again.'})
+    let body: unknown
+    try { body=await readBoundedJson(request,128*1024) } catch(error) {
+      return respond(request,error instanceof RangeError?413:400,{error:error instanceof RangeError?'The business setup request is too large.':'Send valid business setup details.'})
+    }
+    const payloadValue=typeof body==='object'&&body!==null&&'payload' in body?body.payload:undefined
+    const parsed=payloadSchema.safeParse(payloadValue)
+    if(!parsed.success)return respond(request,400,{error:parsed.error.issues[0]?.message||'Check the business setup details.'})
     const payload=parsed.data
-    try{new Intl.DateTimeFormat('en-US',{timeZone:payload.settings.timezone})}catch{return respond(400,{error:'Enter a valid IANA time zone, such as America/New_York.'})}
-    if(payload.business.phone){if(!isValidPhoneNumber(payload.business.phone))return respond(400,{error:'Enter a valid business phone number.'});const parsedPhone=parsePhoneNumber(payload.business.phone);if(parsedPhone.country!==payload.business.country_code)return respond(400,{error:'The business phone number should match the selected country.'});payload.business.phone=parsedPhone.number}
+    try{new Intl.DateTimeFormat('en-US',{timeZone:payload.settings.timezone})}catch{return respond(request,400,{error:'Enter a valid IANA time zone, such as America/New_York.'})}
+    if(payload.business.phone){if(!isValidPhoneNumber(payload.business.phone))return respond(request,400,{error:'Enter a valid business phone number.'});const parsedPhone=parsePhoneNumber(payload.business.phone);if(parsedPhone.country!==payload.business.country_code)return respond(request,400,{error:'The business phone number should match the selected country.'});payload.business.phone=parsedPhone.number}
     const {data,error}=await userClient.rpc('finalize_onboarding',{payload})
-    if(error)return respond(error.code==='42501'?403:400,{error:error.message})
-    return respond(200,data)
-  }catch(error){console.error('finalize-onboarding failed',error);return respond(500,{error:'Business setup could not be saved. Please try again.'})}
+    if(error){
+      const status=error.code==='42501'?403:error.code==='23505'?409:error.code==='23514'||error.code==='22P02'||error.code==='23503'?400:500
+      const message=error.code==='42501'?'Your account cannot finish business setup right now.':error.code==='23505'?'That booking address is already in use. Choose a different business name.':error.code==='23514'||error.code==='22P02'||error.code==='23503'?'Some setup details could not be accepted. Review the form and try again.':'Business setup could not be saved. Please try again.'
+      return respond(request,status,{error:message})
+    }
+    return respond(request,200,data)
+  }catch(error){console.error('finalize-onboarding failed',error instanceof Error?error.name:'unknown error');return respond(request,500,{error:'Business setup could not be saved. Please try again.'})}
 })
-
-function respond(status:number,body:unknown){return new Response(JSON.stringify(body),{status,headers:{...corsHeaders,'Content-Type':'application/json'}})}

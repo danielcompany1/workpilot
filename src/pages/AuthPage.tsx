@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Eye, EyeOff, ShieldCheck } from 'lucide-react'
 import { ZodError } from 'zod'
 import { Brand } from '../components/Brand'
@@ -7,7 +7,7 @@ import { countries, type CountryCode } from '../lib/countries'
 import { emailSchema, passwordSchema } from '../lib/validation'
 import { isSupabaseConfigured, requireSupabase, siteUrlFor, supabase } from '../lib/supabase'
 
-const RESEND_COOLDOWN_SECONDS = 30
+const RESEND_COOLDOWN_SECONDS = 60
 
 function getAuthErrorCode(error: unknown) {
   if (typeof error !== 'object' || error === null || !('code' in error)) return ''
@@ -18,9 +18,10 @@ function authErrorMessage(error: unknown) {
   const code = getAuthErrorCode(error)
   if (code === 'email_not_confirmed') return 'Please verify your email address before logging in. Check your inbox and spam folder, or request a new confirmation email below.'
   if (code === 'invalid_credentials') return 'The email or password was not recognized. Check your details and try again.'
-  if (code === 'user_already_exists') return 'An account with this email already exists. Log in or reset your password.'
+  if (code === 'email_exists' || code === 'user_already_exists') return 'An account may already use this email. Log in or reset your password to continue.'
   if (code === 'user_banned') return 'This account has been suspended. Contact WorkPilot support for help.'
   if (code === 'over_email_send_rate_limit' || code === 'email_send_rate_limit_exceeded') return 'Too many emails have been requested. Wait a little while and try again.'
+  if (code === 'invalid_email') return 'Enter a valid email address and try again.'
   if (error instanceof ZodError) return error.issues[0]?.message || 'Check the information you entered.'
   if (error instanceof Error && error.constructor === Error) return error.message
   return 'Something went wrong. Please try again.'
@@ -39,17 +40,20 @@ function parsePassword(value: string) {
 
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const navigate = useNavigate()
+  const location = useLocation()
+  const authRedirectState = location.state as { emailVerificationRequired?: boolean; email?: string } | null
+  const wasRedirectedForVerification = Boolean(authRedirectState?.emailVerificationRequired)
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [resending, setResending] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(wasRedirectedForVerification ? 'Please verify your email address before opening your workspace. Enter the six-digit code from your inbox or request a new code below.' : '')
   const [notice, setNotice] = useState('')
   const [forgot, setForgot] = useState(false)
-  const [confirmationNeeded, setConfirmationNeeded] = useState(false)
+  const [confirmationNeeded, setConfirmationNeeded] = useState(wasRedirectedForVerification)
   const [confirmationEmail, setConfirmationEmail] = useState('')
   const [resendCooldown, setResendCooldown] = useState(0)
   const [resetMode, setResetMode] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery')
-  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '', country: 'GB' as CountryCode })
+  const [form, setForm] = useState({ name: '', email: authRedirectState?.email || '', password: '', confirm: '', country: 'GB' as CountryCode })
   const update = (key: keyof typeof form, value: string) => setForm(previous => ({ ...previous, [key]: value }))
 
   useEffect(() => {
@@ -76,7 +80,6 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
       const { error: resendError } = await client.auth.resend({
         type: 'signup',
         email,
-        options: { emailRedirectTo: siteUrlFor('/auth/confirm') },
       })
       if (resendError) throw resendError
       setNotice(`If an account for ${email} is waiting for confirmation, a new email is on its way.`)
@@ -125,27 +128,31 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           password: form.password,
           options: {
             data: { full_name: fullName, country_code: form.country },
-            emailRedirectTo: siteUrlFor('/auth/confirm'),
           },
         })
         if (signUpError) throw signUpError
-        if (!data.session) {
-          setForm(previous => ({ ...previous, email }))
-          setConfirmationEmail(email)
-          setResendCooldown(RESEND_COOLDOWN_SECONDS)
-        } else {
-          navigate('/onboarding')
+        if (data.session || data.user?.email_confirmed_at) {
+          await client.auth.signOut()
+          throw new Error('Email confirmation is not enabled for this Supabase project. Enable email confirmations before allowing new accounts to continue.')
         }
+        setForm(previous => ({ ...previous, email }))
+        setConfirmationEmail(email)
+        setResendCooldown(RESEND_COOLDOWN_SECONDS)
       } else {
         if (!form.password) throw new Error('Enter your password.')
         setBusy(true)
-        const { error: loginError } = await client.auth.signInWithPassword({ email, password: form.password })
+        const { data: loginData, error: loginError } = await client.auth.signInWithPassword({ email, password: form.password })
         if (loginError) {
           if (getAuthErrorCode(loginError) === 'email_not_confirmed') {
             setConfirmationNeeded(true)
             throw new Error('Please verify your email address before logging in. Check your inbox and spam folder, or request a new confirmation email below.')
           }
           throw loginError
+        }
+        if (!loginData.user?.email_confirmed_at) {
+          await client.auth.signOut()
+          setConfirmationNeeded(true)
+          throw new Error('Please verify your email address before logging in. Enter the six-digit code from your inbox, or request a new code below.')
         }
         navigate('/app')
       }
@@ -160,7 +167,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const subtitle = resetMode ? 'Choose a secure password for your WorkPilot account.' : forgot ? 'Enter the email address connected to your account.' : mode === 'register' ? 'Start with your account. You can set up your business next.' : 'Log in to get back to your WorkPilot workspace.'
 
   if (confirmationEmail) {
-    return <div className="auth-layout"><aside className="auth-aside"><Brand light /><div className="auth-aside-copy"><div className="auth-orbit"><span>W</span><i /><i /><i /></div><p className="eyebrow">GOOD WORK STARTS HERE</p><h2>Spend more time<br />doing what you do best.</h2><p>Keep bookings, customers and your day in one clear place.</p></div><span className="auth-aside-foot"><ShieldCheck size={15} /> Your business data is kept private</span></aside><main className="auth-main"><section className="auth-card"><Brand /><div className="confirm-icon confirm-icon-success"><ShieldCheck size={27} /></div><span className="eyebrow">ONE QUICK STEP</span><h1>Check your inbox</h1><p className="auth-subtitle">We sent a confirmation link to <strong className="confirmation-address">{confirmationEmail}</strong>. Open it on any device to verify your email.</p><p className="confirm-help">If it is not there in a few minutes, check your spam or junk folder.</p>{error && <div className="alert alert-error" role="alert">{error}</div>}{notice && <div className="alert alert-success" role="status">{notice}</div>}<button className="button button-outline confirm-action" type="button" onClick={() => void resendConfirmation(confirmationEmail)} disabled={resending || resendCooldown > 0}>{resending ? 'Sending…' : resendCooldown > 0 ? `Resend available in ${resendCooldown}s` : 'Resend confirmation email'}</button><Link className="button button-primary confirm-action" to="/login">Go to login <ArrowRight size={17} /></Link></section></main></div>
+    return <div className="auth-layout"><aside className="auth-aside"><Brand light /><div className="auth-aside-copy"><div className="auth-orbit"><span>W</span><i /><i /><i /></div><p className="eyebrow">GOOD WORK STARTS HERE</p><h2>Spend more time<br />doing what you do best.</h2><p>Keep bookings, customers and your day in one clear place.</p></div><span className="auth-aside-foot"><ShieldCheck size={15} /> Your business data is kept private</span></aside><main className="auth-main"><section className="auth-card"><Brand /><div className="confirm-icon confirm-icon-success"><ShieldCheck size={27} /></div><span className="eyebrow">ONE QUICK STEP</span><h1>Check your inbox</h1><p className="auth-subtitle">We sent a 6-digit verification code to <strong className="confirmation-address">{confirmationEmail}</strong>. Enter it to verify your email address.</p><p className="confirm-help">If you don’t see it in a few minutes, check your spam or junk folder.</p>{error && <div className="alert alert-error" role="alert">{error}</div>}{notice && <div className="alert alert-success" role="status">{notice}</div>}<Link className="button button-primary confirm-action" to="/auth/confirm" state={{ email: confirmationEmail, resendCooldown }}>Enter verification code <ArrowRight size={17} /></Link><button className="button button-outline confirm-action" type="button" onClick={() => void resendConfirmation(confirmationEmail)} disabled={resending || resendCooldown > 0}>{resending ? 'Sending…' : resendCooldown > 0 ? `Resend available in ${resendCooldown}s` : 'Resend verification code'}</button><Link className="button button-outline confirm-action" to="/login">Go to login</Link></section></main></div>
   }
 
   return <div className="auth-layout"><aside className="auth-aside"><Brand light /><div className="auth-aside-copy"><div className="auth-orbit"><span>W</span><i /><i /><i /></div><p className="eyebrow">GOOD WORK STARTS HERE</p><h2>Spend more time<br />doing what you do best.</h2><p>Keep bookings, customers and your day in one clear place.</p></div><span className="auth-aside-foot"><ShieldCheck size={15} /> Your business data is kept private</span></aside><main className="auth-main"><Link to="/" className="back-home"><ArrowLeft size={16} /> Back to home</Link><section className="auth-card"><span className="eyebrow">{resetMode || forgot ? 'ACCOUNT RECOVERY' : mode === 'register' ? 'YOUR WORK, BETTER ORGANISED' : 'WELCOME BACK'}</span><h1>{title}</h1><p className="auth-subtitle">{subtitle}</p>
@@ -172,7 +179,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
       {mode === 'register' && !forgot && !resetMode && <label>Where is your business based?<select value={form.country} onChange={event => update('country', event.target.value)} disabled={busy}>{Object.entries(countries).map(([code, country]) => <option value={code} key={code}>{country.name}</option>)}</select><small className="field-hint">You can change regional settings during setup.</small></label>}
       {mode === 'login' && !forgot && !resetMode && <button type="button" className="forgot-link" onClick={() => { setForgot(true); setError(''); setNotice('') }} disabled={busy}>Forgot password?</button>}
       {error && <div className="alert alert-error" role="alert">{error}</div>}{notice && <div className="alert alert-success" role="status">{notice}</div>}
-      {confirmationNeeded && <button type="button" className="button button-outline confirm-action" onClick={() => void resendConfirmation(form.email)} disabled={busy || resending || resendCooldown > 0}>{resending ? 'Sending…' : resendCooldown > 0 ? `Resend available in ${resendCooldown}s` : 'Resend confirmation email'}</button>}
+      {confirmationNeeded && <><Link className="button button-outline confirm-action" to="/auth/confirm" state={{ email: form.email, resendCooldown }}>Enter verification code <ArrowRight size={17} /></Link><button type="button" className="button button-outline confirm-action" onClick={() => void resendConfirmation(form.email)} disabled={busy || resending || resendCooldown > 0}>{resending ? 'Sending…' : resendCooldown > 0 ? `Resend available in ${resendCooldown}s` : 'Resend verification code'}</button></>}
       <button className="button button-primary auth-submit" type="submit" disabled={busy || resending}>{busy ? 'Please wait…' : resetMode ? 'Update password' : forgot ? 'Send reset link' : mode === 'register' ? 'Create account' : 'Log in'} {!busy && <ArrowRight size={17} />}</button>
     </form>
     <div className="auth-switch">{resetMode ? <Link to="/login">Back to log in</Link> : forgot ? <button onClick={() => { setForgot(false); setNotice('') }} disabled={busy}>Back to log in</button> : mode === 'register' ? <>Already have an account? <Link to="/login">Log in</Link></> : <>New to WorkPilot? <Link to="/register">Create an account</Link></>}</div>

@@ -9,3 +9,14 @@ verify_jwt = true
 
 [functions.invite-business-member]
 verify_jwt = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+max_frequency = "60s"
+otp_length = 6
+otp_expiry = 3600
+
+[auth.email.template.confirmation]
+subject = "Your WorkPilot verification code"
+content_path = "./supabase/templates/confirmation.html"

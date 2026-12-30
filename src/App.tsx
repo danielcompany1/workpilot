@@ -1,5 +1,6 @@
-import { createContext, lazy, Suspense, useContext, useEffect, useState } from 'react'
+import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
+import { useQueryClient } from '@tanstack/react-query'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Brand } from './components/Brand'
 import { supabase } from './lib/supabase'
@@ -29,6 +30,11 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
       setAccountAccess(null)
       return
     }
+    if (!session.user.email_confirmed_at) {
+      setAccountAccess(null)
+      void supabase.auth.signOut({ scope: 'local' })
+      return
+    }
     const client = supabase
     let current = true
     const userId = session.user.id
@@ -37,10 +43,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
       const { data, error } = await client.from('profiles').select('account_suspended,account_removed_at').eq('id', userId).maybeSingle()
       if (!current) return
       if (error || !data) {
-        const code = 'code' in (error || {}) ? String((error as { code?: unknown }).code) : ''
-        const message = error?.message?.toLowerCase() || ''
-        const accountFieldsNotDeployed = code === '42703' || code === 'PGRST204' || message.includes('account_suspended') || message.includes('account_removed_at')
-        setAccountAccess({ userId, state: accountFieldsNotDeployed ? 'active' : 'unavailable' })
+        setAccountAccess({ userId, state: 'unavailable' })
       } else if (data.account_removed_at) {
         setAccountAccess({ userId, state: 'removed' })
       } else if (data.account_suspended) {
@@ -56,20 +59,34 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 
   if (!ready) return <div className="auth-loading"><span className="spinner" /> Loading WorkPilot</div>
   if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  if (!session.user.email_confirmed_at) return <Navigate to="/login" replace state={{ emailVerificationRequired: true, email: session.user.email }} />
   if (!accountAccess || accountAccess.userId !== session.user.id) return <div className="auth-loading"><span className="spinner" /> Checking account access</div>
   if (accountAccess.state !== 'active') return <div className="auth-layout"><main className="auth-main"><section className="panel account-access-message"><Brand/><span className="eyebrow">ACCOUNT ACCESS</span><h1>{accountAccess.state === 'removed' ? 'This account was removed' : accountAccess.state === 'suspended' ? 'This account is suspended' : 'Account access is unavailable'}</h1><p>{accountAccess.state === 'removed' ? 'This WorkPilot account has been removed. Contact WorkPilot support if you believe this was a mistake.' : accountAccess.state === 'suspended' ? 'This WorkPilot account is currently suspended. Contact WorkPilot support for help.' : 'We could not check this account right now. Refresh the page, or contact WorkPilot support if this continues.'}</p><button className="button button-outline" onClick={() => void supabase?.auth.signOut()}>Log out</button></section></main></div>
   return <>{children}</>
 }
 
 export default function App() {
+  const queryClient = useQueryClient()
+  const previousUserId = useRef<string | null | undefined>(undefined)
   const [session, setSession] = useState<Session | null>(null)
   const [ready, setReady] = useState(!supabase)
   useEffect(() => {
     if (!supabase) return
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true) })
+    let active = true
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!active) return
+      setSession(error ? null : data.session)
+      setReady(true)
+    }).catch(() => { if (active) { setSession(null); setReady(true) } })
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, value) => { setSession(value); setReady(true) })
-    return () => subscription.unsubscribe()
+    return () => { active = false; subscription.unsubscribe() }
   }, [])
+
+  useEffect(() => {
+    const userId = session?.user.id ?? null
+    if (previousUserId.current !== undefined && previousUserId.current !== userId) queryClient.clear()
+    previousUserId.current = userId
+  }, [session?.user.id, queryClient])
 
   return <AuthContext.Provider value={{ session, ready }}><Suspense fallback={<div className="auth-loading"><span className="spinner"/> Loading WorkPilot</div>}><Routes>
     <Route path="/" element={<MarketingPage />} />

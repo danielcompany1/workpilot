@@ -49,6 +49,7 @@
 .confirm-resend-form{margin-top:20px}
 .confirmation-address{color:#263858;overflow-wrap:anywhere}
 .confirm-help{margin:0 0 13px;color:#8490a4;font-size:11px;line-height:1.6}
+.otp-input{text-align:center;font-size:21px!important;font-weight:700;letter-spacing:.38em;font-variant-numeric:tabular-nums;padding-left:calc(12px + .38em)!important}
 @media(max-width:760px){.confirm-main{padding:78px 18px 34px;justify-content:center}.confirm-brand{display:block;position:absolute;left:23px;top:23px}.confirm-card{padding:25px 21px;border-radius:14px;box-shadow:0 16px 40px rgba(22,35,71,.07)}.confirm-card h1{font-size:27px}}
 .account-access-message{width:min(460px,100%);padding:30px;margin:0 auto}
 .account-access-message .brand{margin-bottom:24px}
