@@ -6,6 +6,12 @@ export const countries = {
 
 export type CountryCode = keyof typeof countries
 
+/** A sensible first choice from the device's time zone. People can change it. */
+export function guessCountry(): CountryCode {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''
+  return zone === 'Europe/London' || zone === 'Europe/Belfast' ? 'GB' : zone.startsWith('America/') || zone === 'Pacific/Honolulu' ? 'US' : 'NG'
+}
+
 export const nigeriaStates = [
   'Abia','Adamawa','Akwa Ibom','Anambra','Bauchi','Bayelsa','Benue','Borno','Cross River','Delta','Ebonyi','Edo','Ekiti','Enugu','FCT','Gombe','Imo','Jigawa','Kaduna','Kano','Katsina','Kebbi','Kogi','Kwara','Lagos','Nasarawa','Niger','Ogun','Ondo','Osun','Oyo','Plateau','Rivers','Sokoto','Taraba','Yobe','Zamfara',
 ]

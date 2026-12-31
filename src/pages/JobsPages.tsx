@@ -5,7 +5,7 @@ import { ArrowRight, BriefcaseBusiness, CalendarDays, Check, Flag, ImagePlus, Lo
 import { useAuth } from '../App'
 import { Brand } from '../components/Brand'
 import { EmailCodeSignIn } from '../components/EmailCodeSignIn'
-import { countries } from '../lib/countries'
+import { countries, guessCountry, type CountryCode } from '../lib/countries'
 import { jobError, jobFunction, jobMoney, jobRpc, jobTime, loadJobOptions, photoUrl, preparePhoto, timeAgo, timezoneFor, toMinor, type JobOptions, type MyJob, type PublicJob } from '../lib/jobs'
 import { supabase } from '../lib/supabase'
 import { getLocalDateTime, localDateTimeToUtc } from '../lib/time'
@@ -35,8 +35,16 @@ function Photos({ job }: { job: PublicJob }) {
 
 // ------------------------------------------------------------------ Post a job
 const DRAFT_KEY = 'workpilot_job_draft'
-const blank = { service: '', description: '', state: '', city: '', area: '', address: '', asap: true, date: '', budget: '', name: '', phone: '', website: '' }
-function readDraft() { try { return { ...blank, ...JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}') as Partial<typeof blank> } } catch { return blank } }
+const blank = { service: '', description: '', country: guessCountry(), state: '', city: '', area: '', address: '', asap: true, date: '', budget: '', name: '', phone: '', website: '' }
+function readDraft() {
+  try {
+    const draft = { ...blank, ...JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}') as Partial<typeof blank> }
+    // Older drafts stored the state as "NG|Osun".
+    const [code, state] = draft.state.split('|')
+    if (state) { draft.state = state; if (code in countries) draft.country = code as CountryCode }
+    return draft.country in countries ? draft : { ...draft, country: blank.country, state: '', city: '' }
+  } catch { return blank }
+}
 
 export function PostJobPage() {
   const { session } = useAuth(); const options = useJobOptions()
@@ -47,10 +55,12 @@ export function PostJobPage() {
   useEffect(() => { if (step !== 'done') try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...form, website: '' })) } catch { /* private browsing */ } }, [form, step])
   const previews = useMemo(() => photos.map(file => URL.createObjectURL(file)), [photos])
   useEffect(() => () => previews.forEach(url => URL.revokeObjectURL(url)), [previews])
-  const states = useMemo(() => [...new Map((options.data?.cities || []).map(city => [`${city.country_code}|${city.state}`, city])).entries()], [options.data])
-  const cities = (options.data?.cities || []).filter(city => `${city.country_code}|${city.state}` === form.state)
+  const countryCities = (options.data?.cities || []).filter(city => city.country_code === form.country)
+  const states = [...new Set(countryCities.map(city => city.state))]
+  const cities = countryCities.filter(city => city.state === form.state)
+  const regionLabel = form.country === 'GB' ? 'Region' : 'State'
   const city = cities.find(item => item.id === form.city)
-  const timezone = timezoneFor(city?.country_code || 'NG')
+  const timezone = timezoneFor(form.country)
 
   async function addPhotos(files: File[]) {
     setError('')
@@ -61,7 +71,7 @@ export function PostJobPage() {
   function check() {
     if (!form.service) return 'Choose the service you need.'
     if (form.description.trim().length < 20) return 'Describe the job in at least 20 characters.'
-    if (!city) return 'Choose your state and city.'
+    if (!city) return `Choose your ${regionLabel.toLowerCase()} and city.`
     if (form.area.trim().length < 2) return 'Enter the area.'
     if (form.address.trim().length < 5) return 'Enter the exact address. It stays private.'
     if (!form.asap && !form.date) return 'Choose a date and time, or “As soon as possible”.'
@@ -112,15 +122,16 @@ export function PostJobPage() {
       <label className="photo-upload"><input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={event => { void addPhotos(Array.from(event.target.files || [])); event.target.value = '' }}/><span className="upload-button"><ImagePlus size={17}/> Add photos <small>Optional · up to 5</small></span></label>
       {photos.length > 0 && <div className="job-photos">{previews.map((url, index) => <span key={url}><img src={url} alt={`Selected photo ${index + 1}`}/><button type="button" aria-label={`Remove photo ${index + 1}`} onClick={() => setPhotos(photos.filter((_, position) => position !== index))}><X size={13}/></button></span>)}</div>}
       <h2>Where and when</h2>
-      <div className="form-grid"><label>State<select value={form.state} onChange={event => setForm(previous => ({ ...previous, state: event.target.value, city: '' }))}><option value="">Select a state</option>{states.map(([key, item]) => <option key={key} value={key}>{item.state}{item.country_code !== 'NG' ? ` (${item.country_code})` : ''}</option>)}</select></label>
+      <div className="form-grid"><label className="full-field">Country<select value={form.country} onChange={event => setForm(previous => ({ ...previous, country: event.target.value as CountryCode, state: '', city: '' }))}>{Object.entries(countries).map(([code, item]) => <option key={code} value={code}>{item.name}</option>)}</select></label>
+        <label>{regionLabel}<select value={form.state} onChange={event => setForm(previous => ({ ...previous, state: event.target.value, city: '' }))}><option value="">Select a {regionLabel.toLowerCase()}</option>{states.map(state => <option key={state} value={state}>{state}</option>)}</select></label>
         <label>City<select value={form.city} disabled={!form.state} onChange={event => set('city', event.target.value)}><option value="">Select a city</option>{cities.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label className="full-field">Area<input value={form.area} maxLength={100} onChange={event => set('area', event.target.value)} placeholder="e.g. Oke Fia"/></label>
+        <label className="full-field">Area<input value={form.area} maxLength={100} onChange={event => set('area', event.target.value)} placeholder={form.country === 'NG' ? 'e.g. Oke Fia' : form.country === 'GB' ? 'e.g. Camden' : 'e.g. Midtown'}/></label>
         <label className="full-field"><span className="private-label"><Lock size={12}/> Exact address (private)</span><input autoComplete="street-address" value={form.address} maxLength={500} onChange={event => set('address', event.target.value)}/><small className="field-hint">Shared only with the provider you choose.</small></label></div>
       <fieldset className="job-when"><legend>Preferred time</legend><label><input type="radio" name="when" checked={form.asap} onChange={() => set('asap', true)}/> As soon as possible</label><label><input type="radio" name="when" checked={!form.asap} onChange={() => set('asap', false)}/> Choose a date and time</label></fieldset>
       {!form.asap && <label>Date and time<input type="datetime-local" min={getLocalDateTime(new Date(Date.now() + 3_600_000), timezone)} value={form.date} onChange={event => set('date', event.target.value)}/></label>}
-      <label>Budget{city ? ` (${countries[city.country_code].symbol})` : ''} <span className="optional-label">Optional</span><input inputMode="decimal" value={form.budget} onChange={event => set('budget', event.target.value)} placeholder="e.g. 5000"/></label>
+      <label>Budget ({countries[form.country].symbol}) <span className="optional-label">Optional</span><input inputMode="decimal" value={form.budget} onChange={event => set('budget', event.target.value)} placeholder="e.g. 5000"/></label>
       <h2>Your contact details</h2>
-      <div className="form-grid"><label>Your name<input autoComplete="name" value={form.name} maxLength={120} onChange={event => set('name', event.target.value)}/></label><label>Phone number<input type="tel" autoComplete="tel" value={form.phone} onChange={event => set('phone', event.target.value)} placeholder="08031234567"/></label></div>
+      <div className="form-grid"><label>Your name<input autoComplete="name" value={form.name} maxLength={120} onChange={event => set('name', event.target.value)}/></label><label>Phone number<input type="tel" autoComplete="tel" value={form.phone} onChange={event => set('phone', event.target.value)} placeholder={form.country === 'NG' ? '08031234567' : form.country === 'GB' ? '07123 456789' : '(555) 555-0123'}/></label></div>
       <small className="field-hint"><Lock size={11}/> Private until you accept an offer.</small>
       <label className="job-trap" aria-hidden="true">Website<input tabIndex={-1} autoComplete="off" value={form.website} onChange={event => set('website', event.target.value)}/></label>
       {error && <div className="alert alert-error" role="alert">{error}</div>}

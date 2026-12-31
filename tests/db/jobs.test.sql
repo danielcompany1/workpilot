@@ -96,3 +96,9 @@ update public.profiles set platform_role='admin' where id=t.uid('c4@x.ng'); sele
 select t.ok(jsonb_array_length(public.admin_list_reported_jobs())=1,'admin sees the report');
 select public.admin_remove_job_post(:'bad');
 select t.ok(public.get_public_job(:'bad') is null,'removed job is gone from the site');
+-- All three countries are available, with the right currency.
+select t.ok((select count(distinct state) from public.service_cities where country_code='US')=51 and (select count(*) from public.service_cities where country_code='GB')>=50,'every US state and 50+ UK cities are listed');
+select t.person('uk@x.ng','Uk'),t.person('us@x.ng','Us');
+select t.login('uk@x.ng'); select public.create_job_post(t.job('plumber','gb-england-london','Kitchen tap is leaking and needs fixing')||'{"phone":"+447123456789"}');
+select t.login('us@x.ng'); select public.create_job_post(t.job('plumber','us-ohio-columbus','Kitchen sink is blocked and needs clearing')||'{"phone":"+12125550123"}');
+select t.ok((select string_agg(currency,',' order by currency) from public.job_posts where category_id='plumber')='GBP,USD','UK jobs use pounds and US jobs use dollars');

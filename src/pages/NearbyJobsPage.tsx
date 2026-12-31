@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BriefcaseBusiness, CalendarDays, MapPin, X } from 'lucide-react'
-import { countries } from '../lib/countries'
+import { countries, type CountryCode } from '../lib/countries'
 import { jobError, jobMoney, jobRpc, jobTime, loadJobOptions, photoUrl, timeAgo, timezoneFor, toMinor, type NearbyJob, type PublicJob } from '../lib/jobs'
 import { getLocalDateTime, localDateTimeToUtc } from '../lib/time'
 import type { Business } from '../lib/types'
@@ -27,12 +27,13 @@ export function NearbyJobsPage({ business }: { business: Business }) {
     {current && <div className="availability"><span className={`status-pill ${current.is_available ? 'status-active' : 'job-status-expired'}`}>{current.is_available ? 'Available' : 'Unavailable'}</span><button className="button button-outline button-small" disabled={save.isPending} onClick={() => !current.is_available && (!current.saved || !current.services.length || !current.cities.length) ? setShowSettings(true) : save.mutate({ ...current, is_available: !current.is_available })}>{save.isPending ? 'Saving…' : current.is_available ? 'Go unavailable' : 'Go available'}</button><button className="button button-outline button-small" onClick={() => setShowSettings(!showSettings)}>Services and cities</button></div>}</div>
     {settings.isError && <div className="alert alert-error">{jobError(settings.error)}</div>}{save.error && <div className="alert alert-error" role="alert">{jobError(save.error)}</div>}
     {current && !current.is_available && !showSettings && <div className="alert alert-info">You are unavailable, so you will not get new job alerts.</div>}
-    {current && showSettings && <SettingsForm initial={current} busy={save.isPending} onSave={value => save.mutate(value)} onClose={() => setShowSettings(false)}/>}
+    {current && showSettings && <SettingsForm initial={current} country={business.country_code} busy={save.isPending} onSave={value => save.mutate(value)} onClose={() => setShowSettings(false)}/>}
     {jobs.isLoading ? <div className="loading-rows"><i/><i/><i/></div> : jobs.isError ? <div className="alert alert-error">{jobError(jobs.error)}</div> : !rows.length && !extra ? <div className="panel empty-state"><span className="empty-icon"><BriefcaseBusiness/></span><h3>No matching jobs right now</h3><p>{current?.cities.length ? 'New jobs in your cities will show here.' : 'Choose your services and cities to see jobs.'}</p></div>
       : <div className="my-job-list">{(extra ? [extra, ...rows] : rows).map(job => <NearbyCard key={job.id} job={job} business={business} open={job.id === linkedId} onChanged={refresh}/>)}</div>}</>
 }
 
-function SettingsForm({ initial, busy, onSave, onClose }: { initial: Settings; busy: boolean; onSave: (value: Settings) => void; onClose: () => void }) {
+function SettingsForm({ initial, country: homeCountry, busy, onSave, onClose }: { initial: Settings; country: CountryCode; busy: boolean; onSave: (value: Settings) => void; onClose: () => void }) {
+  const [country, setCountry] = useState<CountryCode>(homeCountry)
   const options = useQuery({ queryKey: ['job-options'], queryFn: loadJobOptions, staleTime: 3_600_000 })
   const [value, setValue] = useState<Settings>({ ...initial, is_available: initial.saved ? initial.is_available : true })
   const [areas, setAreas] = useState<Record<string, string>>(() => Object.fromEntries(initial.cities.map(city => [city.city_id, city.areas.join(', ')])))
@@ -41,7 +42,7 @@ function SettingsForm({ initial, busy, onSave, onClose }: { initial: Settings; b
   const toggle = (id: string) => setValue(previous => ({ ...previous, services: previous.services.includes(id) ? previous.services.filter(item => item !== id) : [...previous.services, id] }))
   return <form className="panel form-stack provider-job-settings" onSubmit={event => { event.preventDefault(); onSave({ ...value, cities: value.cities.map(city => ({ city_id: city.city_id, areas: (areas[city.city_id] || '').split(',').map(area => area.trim()).filter(Boolean) })) }) }}>
     <fieldset><legend>Services you offer</legend><div className="chip-grid">{options.data?.services.map(service => <label key={service.id} className={value.services.includes(service.id) ? 'chip on' : 'chip'}><input type="checkbox" checked={value.services.includes(service.id)} onChange={() => toggle(service.id)}/>{service.name}</label>)}</div></fieldset>
-    <label>Add a city<select value="" onChange={event => { const id = event.target.value; if (id) setValue(previous => ({ ...previous, cities: [...previous.cities, { city_id: id, areas: [] }] })) }}><option value="">Select a city</option>{options.data?.cities.filter(city => !value.cities.some(item => item.city_id === city.id)).map(city => <option key={city.id} value={city.id}>{city.name}, {city.state}</option>)}</select></label>
+    <div className="form-grid"><label>Country<select value={country} onChange={event => setCountry(event.target.value as CountryCode)}>{Object.entries(countries).map(([code, item]) => <option key={code} value={code}>{item.name}</option>)}</select></label><label>Add a city<select value="" onChange={event => { const id = event.target.value; if (id) setValue(previous => ({ ...previous, cities: [...previous.cities, { city_id: id, areas: [] }] })) }}><option value="">Select a city</option>{options.data?.cities.filter(city => city.country_code === country && !value.cities.some(item => item.city_id === city.id)).map(city => <option key={city.id} value={city.id}>{city.name}, {city.state}</option>)}</select></label></div>
     {value.cities.map(item => { const city = options.data?.cities.find(option => option.id === item.city_id); return city && <div className="covered-city" key={item.city_id}><b>{city.name}, {city.state}</b><input aria-label={`Areas you cover in ${city.name}`} value={areas[item.city_id] || ''} onChange={event => setAreas({ ...areas, [item.city_id]: event.target.value })} placeholder="Areas you cover, separated by commas (optional)"/><button type="button" className="icon-button" aria-label={`Remove ${city.name}`} onClick={() => setValue({ ...value, cities: value.cities.filter(other => other.city_id !== item.city_id) })}><X size={15}/></button></div> })}
     <small className="field-hint">You get alerts for the whole city. Areas are a note about where you prefer to work.</small>
     <label className="availability-check"><input type="checkbox" checked={value.is_available} onChange={event => setValue({ ...value, is_available: event.target.checked })}/> I am available for new jobs</label>
