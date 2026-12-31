@@ -1,43 +1,54 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4'
 import { z } from 'npm:zod@4.6.7'
-import { preflight, readBoundedJson, respond } from '../_shared/http.ts'
+import { isAllowedOrigin, preflight, readBoundedJson, respond } from '../_shared/http.ts'
 
+// suspend / restore: reversible. remove: block, anonymise, keep business records.
+// delete: permanent, only for an unverified account without a business.
 const requestSchema = z.object({
-  action: z.enum(['suspend', 'restore', 'delete']),
+  action: z.enum(['suspend', 'restore', 'remove', 'delete']),
   user_id: z.string().uuid(),
 })
+const BLOCKED = '876000h'
+
+type ActionError = { code?: string; message?: string; status?: number }
+
+// The real error goes to the function log only. No email addresses or tokens.
+function logFailure(requestId: string, step: string, error: unknown) {
+  const value = (error ?? {}) as ActionError
+  console.error(JSON.stringify({ fn: 'admin-user-management', requestId, step, code: value.code ?? value.status ?? 'unknown', message: value.message ?? String(error) }))
+}
 
 Deno.serve(async request => {
   if (request.method === 'OPTIONS') return preflight(request)
   if (request.method !== 'POST') return respond(request, 405, { error: 'Method not allowed.' })
+  if (!isAllowedOrigin(request)) return respond(request, 403, { error: 'This request origin is not allowed.' })
 
-  const url = Deno.env.get('SUPABASE_URL')
-  const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
-  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  const authorization = request.headers.get('authorization')
-  if (!url || !anonKey || !serviceRoleKey || !authorization?.startsWith('Bearer ')) {
-    return respond(request, 401, { error: 'Sign in with a platform administrator account.' })
+  const requestId = crypto.randomUUID()
+  const fail = (status: number, step: string, error: unknown, message: string) => {
+    logFailure(requestId, step, error)
+    // P0001 is raised by our own SQL with wording that is safe to show.
+    const own = error as ActionError
+    return own?.code === 'P0001' && own.message
+      ? respond(request, 409, { error: own.message })
+      : respond(request, status, { error: `${message} (Ref ${requestId.slice(0, 8)})` })
   }
 
-  const accessToken = authorization.slice('Bearer '.length)
-  const userClient = createClient(url, anonKey, {
-    global: { headers: { Authorization: authorization } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  })
-  const adminClient = createClient(url, serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  })
+  const url = Deno.env.get('SUPABASE_URL')
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  if (!url || !serviceRoleKey) return fail(503, 'config', { code: 'missing_env', message: 'SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not set' }, 'Account actions are not configured on the server.')
+  const token = request.headers.get('authorization')?.match(/^Bearer (\S+)$/)?.[1]
+  if (!token) return respond(request, 401, { error: 'Sign in with a platform administrator account.' })
 
+  const admin = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } })
   try {
-    const { data: authData, error: authError } = await userClient.auth.getUser(accessToken)
+    const { data: authData, error: authError } = await admin.auth.getUser(token)
     if (authError || !authData.user) return respond(request, 401, { error: 'Your session has expired. Log in and try again.' })
+    const actorId = authData.user.id
 
-    const { data: actor, error: actorError } = await adminClient
-      .from('profiles')
-      .select('platform_role,account_suspended,account_removed_at')
-      .eq('id', authData.user.id)
-      .maybeSingle()
-    if (actorError || actor?.platform_role !== 'admin' || actor.account_suspended || actor.account_removed_at) {
+    const { data: actor, error: actorError } = await admin.from('profiles')
+      .select('platform_role,account_suspended,account_removed_at').eq('id', actorId).maybeSingle()
+    if (actorError) return fail(500, 'load-admin', actorError, 'We could not check your administrator access.')
+    if (actor?.platform_role !== 'admin' || actor.account_suspended || actor.account_removed_at) {
       return respond(request, 403, { error: 'Platform administrator access is required.' })
     }
 
@@ -46,80 +57,45 @@ Deno.serve(async request => {
     const parsed = requestSchema.safeParse(body)
     if (!parsed.success) return respond(request, 400, { error: 'Choose a valid user action.' })
     const { action, user_id: userId } = parsed.data
-    if (userId === authData.user.id) return respond(request, 400, { error: 'You cannot suspend or remove your own administrator account.' })
+    const apply = (dryRun: boolean) => admin.rpc('admin_apply_account_action', { p_actor: actorId, p_target: userId, p_action: action, p_dry_run: dryRun })
 
-    const { data: target, error: targetError } = await adminClient
-      .from('profiles')
-      .select('id,platform_role,account_suspended,account_removed_at')
-      .eq('id', userId)
-      .maybeSingle()
-    if (targetError || !target) return respond(request, 404, { error: 'That account could not be found.' })
-    if (target.account_removed_at) return respond(request, 409, { error: 'That account has already been removed.' })
-    if (target.platform_role === 'admin') return respond(request, 403, { error: 'A platform administrator account cannot be managed from this screen.' })
+    // Check every rule before changing anything.
+    const { error: ruleError } = await apply(true)
+    if (ruleError) return fail(500, 'check-rules', ruleError, 'We could not check this account. Nothing was changed.')
 
     if (action === 'delete') {
-      const { data: authResult, error: authUserError } = await adminClient.auth.admin.getUserById(userId)
-      const pendingUser = authResult.user
-      if (authUserError || !pendingUser) return respond(request, 404, { error: 'That account could not be found.' })
-      if (!pendingUser.email_confirmed_at) {
-        const { data: ownedBusinesses, error: businessCheckError } = await adminClient
-          .from('businesses')
-          .select('id')
-          .eq('owner_id', userId)
-          .limit(1)
-        if (businessCheckError) return respond(request, 503, { error: 'We could not check this account’s business records. No account was deleted.' })
-        if (ownedBusinesses?.length) {
-          return respond(request, 409, { error: 'This pending account owns a business workspace. Transfer that workspace to another owner first; no account was deleted.' })
-        }
-
-        const { error: deleteError } = await adminClient.auth.admin.deleteUser(userId, false)
-        if (deleteError) {
-          return respond(request, 503, { error: 'The account could not be permanently deleted. Refresh the user list before trying again; linked records may need to be transferred first.' })
-        }
-        await writeAudit(adminClient, authData.user.id, userId, 'user.pending_account_permanently_deleted')
-        return respond(request, 200, { ok: true, deleted: true })
-      }
-    }
-
-    if (action === 'suspend') {
-      const { error: profileError } = await adminClient.from('profiles').update({ account_suspended: true }).eq('id', userId)
-      if (profileError) return respond(request, 500, { error: 'The account status could not be updated. Please try again.' })
-      const { error: banError } = await adminClient.auth.admin.updateUserById(userId, { ban_duration: '876000h' })
-      if (banError) return respond(request, 500, { error: 'The account is blocked from app data, but sign-in could not be disabled. Refresh the list or contact support.' })
-      await writeAudit(adminClient, authData.user.id, userId, 'user.suspended')
-      return respond(request, 200, { ok: true })
+      const { error } = await admin.auth.admin.deleteUser(userId, false)
+      if (error) return fail(500, 'auth-delete', error, 'This user could not be deleted because other records still depend on the account.')
+      const { error: auditError } = await admin.rpc('admin_log_account_deletion', { p_actor: actorId, p_target: userId })
+      if (auditError) logFailure(requestId, 'audit-delete', auditError)
+      return respond(request, 200, { ok: true, deleted: true })
     }
 
     if (action === 'restore') {
-      const { error: unbanError } = await adminClient.auth.admin.updateUserById(userId, { ban_duration: 'none' })
-      if (unbanError) return respond(request, 500, { error: 'The account could not be reactivated. Please try again.' })
-      const { error: profileError } = await adminClient.from('profiles').update({ account_suspended: false }).eq('id', userId).is('account_removed_at', null)
-      if (profileError) return respond(request, 500, { error: 'Sign-in was restored, but the account status did not finish updating. Refresh the list before retrying.' })
-      await writeAudit(adminClient, authData.user.id, userId, 'user.reactivated')
+      const { error: unbanError } = await admin.auth.admin.updateUserById(userId, { ban_duration: 'none' })
+      if (unbanError) return fail(500, 'auth-unban', unbanError, 'Sign-in could not be restored. Nothing was changed.')
+      const { error } = await apply(false)
+      if (error) return fail(500, 'restore', error, 'Sign-in was restored but the account is still suspended. Try again.')
       return respond(request, 200, { ok: true })
     }
 
-    const { error: removedError } = await adminClient.from('profiles')
-      .update({ account_suspended: true, account_removed_at: new Date().toISOString(), full_name: '' })
-      .eq('id', userId)
-    if (removedError) return respond(request, 500, { error: 'The account could not be removed. Please try again.' })
-    const { error: banError } = await adminClient.auth.admin.updateUserById(userId, { ban_duration: '876000h' })
-    if (banError) return respond(request, 500, { error: 'The account was removed from WorkPilot, but sign-in could not be disabled. Contact support.' })
-    await writeAudit(adminClient, authData.user.id, userId, 'user.removed')
-    return respond(request, 200, { ok: true, removed: true })
+    const { error: banError } = await admin.auth.admin.updateUserById(userId, { ban_duration: BLOCKED })
+    if (banError) return fail(500, 'auth-ban', banError, 'Sign-in could not be blocked. Nothing was changed.')
+
+    if (action === 'remove') {
+      const { data: current, error: loadError } = await admin.auth.admin.getUserById(userId)
+      if (loadError) return fail(500, 'auth-load', loadError, 'Sign-in is blocked, but the removal did not finish. Try again.')
+      const cleared = Object.fromEntries(Object.keys(current.user?.user_metadata ?? {}).map(key => [key, null]))
+      const { error } = await admin.auth.admin.updateUserById(userId, {
+        email: `removed-${userId}@removed.invalid`, email_confirm: true, user_metadata: cleared,
+      })
+      if (error) return fail(500, 'auth-anonymise', error, 'Sign-in is blocked, but personal details were not cleared. Try again.')
+    }
+
+    const { error } = await apply(false)
+    if (error) return fail(500, action, error, 'Sign-in is blocked, but the action did not finish. Try again.')
+    return respond(request, 200, { ok: true })
   } catch (error) {
-    console.error('admin-user-management failed', error instanceof Error ? error.name : 'unknown error')
-    return respond(request, 500, { error: 'The account action could not be completed. Please try again.' })
+    return fail(500, 'unexpected', error, 'The account action could not be completed. Please try again.')
   }
 })
-
-async function writeAudit(client: ReturnType<typeof createClient>, actorId: string, userId: string, action: string) {
-  const { error } = await client.from('audit_logs').insert({
-    actor_id: actorId,
-    action,
-    entity_type: 'user',
-    entity_id: userId,
-    metadata: { target_user_id: userId },
-  })
-  if (error) console.error('Could not record user administration audit event.')
-}

@@ -10,12 +10,38 @@ verify_jwt = true
 [functions.invite-business-member]
 verify_jwt = true
 
+[functions.job-posts]
+verify_jwt = true
+
+[auth]
+site_url = "https://workpilot-alpha.vercel.app"
+additional_redirect_urls = ["https://workpilot-alpha.vercel.app/**", "http://localhost:5173/**"]
+
+[auth.rate_limit]
+# Per hour for emails. Per 5 minutes per IP address for code attempts.
+email_sent = 100
+token_verifications = 30
+
 [auth.email]
 enable_signup = true
 enable_confirmations = true
 max_frequency = "60s"
 otp_length = 6
 otp_expiry = 3600
+
+# Values come from the shell when `supabase config push` runs. Never write them here.
+[auth.email.smtp]
+enabled = true
+host = "smtp.gmail.com"
+port = 587
+user = "env(GMAIL_SMTP_USER)"
+pass = "env(GMAIL_SMTP_APP_PASSWORD)"
+admin_email = "env(GMAIL_SMTP_USER)"
+sender_name = "WorkPilot"
+
+[auth.email.template.magic_link]
+subject = "Your WorkPilot verification code"
+content_path = "./supabase/templates/magic_link.html"
 
 [auth.email.template.confirmation]
 subject = "Your WorkPilot verification code"

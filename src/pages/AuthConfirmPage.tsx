@@ -137,8 +137,10 @@ export function AuthConfirmPage() {
       if (error || !data.user || !data.session) {
         const errorCode = authCode(error)
         if (errorCode === 'otp_expired' || errorCode === 'expired_token') {
-          setPhase('invalid')
-          setVerifyMessage('This code has expired or has already been used. Request a new code to continue.')
+          // Supabase uses this same code for a mistyped code, so let people try again.
+          setPhase('entry')
+          setCode('')
+          setVerifyMessage('That code is wrong or has expired. Check the latest email and try again, or request a new code.')
         } else {
           setPhase('entry')
           setVerifyMessage('That code didn’t match. Check your email and try again.')

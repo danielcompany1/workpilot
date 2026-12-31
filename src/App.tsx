@@ -10,6 +10,10 @@ const AuthConfirmPage = lazy(() => import('./pages/AuthConfirmPage').then(module
 const OnboardingPage = lazy(() => import('./pages/OnboardingPage').then(module => ({ default: module.OnboardingPage })))
 const BookingPage = lazy(() => import('./pages/BookingPage').then(module => ({ default: module.BookingPage })))
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then(module => ({ default: module.DashboardPage })))
+const PostJobPage = lazy(() => import('./pages/JobsPages').then(module => ({ default: module.PostJobPage })))
+const JobsFeedPage = lazy(() => import('./pages/JobsPages').then(module => ({ default: module.JobsFeedPage })))
+const JobDetailPage = lazy(() => import('./pages/JobsPages').then(module => ({ default: module.JobDetailPage })))
+const MyJobsPage = lazy(() => import('./pages/JobsPages').then(module => ({ default: module.MyJobsPage })))
 const FeaturesPage = lazy(() => import('./pages/SitePages').then(module => ({ default: module.FeaturesPage })))
 const PricingPage = lazy(() => import('./pages/SitePages').then(module => ({ default: module.PricingPage })))
 const TermsPage = lazy(() => import('./pages/SitePages').then(module => ({ default: module.TermsPage })))
@@ -58,7 +62,7 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   }, [session?.user.id])
 
   if (!ready) return <div className="auth-loading"><span className="spinner" /> Loading WorkPilot</div>
-  if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  if (!session) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
   if (!session.user.email_confirmed_at) return <Navigate to="/login" replace state={{ emailVerificationRequired: true, email: session.user.email }} />
   if (!accountAccess || accountAccess.userId !== session.user.id) return <div className="auth-loading"><span className="spinner" /> Checking account access</div>
   if (accountAccess.state !== 'active') return <div className="auth-layout"><main className="auth-main"><section className="panel account-access-message"><Brand/><span className="eyebrow">ACCOUNT ACCESS</span><h1>{accountAccess.state === 'removed' ? 'This account was removed' : accountAccess.state === 'suspended' ? 'This account is suspended' : 'Account access is unavailable'}</h1><p>{accountAccess.state === 'removed' ? 'This WorkPilot account has been removed. Contact WorkPilot support if you believe this was a mistake.' : accountAccess.state === 'suspended' ? 'This WorkPilot account is currently suspended. Contact WorkPilot support for help.' : 'We could not check this account right now. Refresh the page, or contact WorkPilot support if this continues.'}</p><button className="button button-outline" onClick={() => void supabase?.auth.signOut()}>Log out</button></section></main></div>
@@ -100,6 +104,10 @@ export default function App() {
     <Route path="/register" element={<AuthPage mode="register" />} />
     <Route path="/auth/confirm" element={<AuthConfirmPage />} />
     <Route path="/onboarding" element={<RequireAuth><OnboardingPage /></RequireAuth>} />
+    <Route path="/post-job" element={<PostJobPage />} />
+    <Route path="/jobs" element={<JobsFeedPage />} />
+    <Route path="/jobs/:id" element={<JobDetailPage />} />
+    <Route path="/my-jobs" element={<MyJobsPage />} />
     <Route path="/b/:slug" element={<BookingPage />} />
     <Route path="/booking/:reference" element={<BookingPage statusOnly />} />
     <Route path="/app/*" element={<RequireAuth><DashboardPage /></RequireAuth>} />

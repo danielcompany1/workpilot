@@ -5,6 +5,7 @@ import { Brand } from '../components/Brand'
 import { countries, type CountryCode } from '../lib/countries'
 import { isSupabaseConfigured, requireSupabase } from '../lib/supabase'
 import { validateAndNormalizePhone } from '../lib/validation'
+import { getLocalDateTime, localDateTimeToUtc } from '../lib/time'
 import type { Service } from '../lib/types'
 
 type PublicPage = { business: {id:string;name:string;slug:string;country_code:CountryCode;category:string;description:string|null;phone:string|null;service_model:string;currency:string;timezone:string}; services:Service[] }
@@ -36,6 +37,3 @@ export function BookingPage({statusOnly=false}:{statusOnly?:boolean}) {
 }
 
 function PublicFooter(){return <footer className="public-footer"><Brand/><span>Booking powered by WorkPilot · <Link to="/">Manage a service business?</Link></span></footer>}
-
-function getLocalDateTime(date:Date,timeZone:string){const parts=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(date);const value=(key:string)=>parts.find(part=>part.type===key)?.value||'00';return `${value('year')}-${value('month')}-${value('day')}T${value('hour')}:${value('minute')}`}
-function localDateTimeToUtc(local:string,timeZone:string){const [datePart,timePart]=local.split('T');const [year,month,day]=datePart.split('-').map(Number);const [hour,minute]=timePart.split(':').map(Number);const desired=Date.UTC(year,month-1,day,hour,minute);let guess=desired;for(let index=0;index<3;index++){const parts=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(guess));const value=(key:string)=>Number(parts.find(part=>part.type===key)?.value||0);const represented=Date.UTC(value('year'),value('month')-1,value('day'),value('hour'),value('minute'));guess+=desired-represented}return new Date(guess).toISOString()}

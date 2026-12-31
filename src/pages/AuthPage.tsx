@@ -41,7 +41,10 @@ function parsePassword(value: string) {
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const authRedirectState = location.state as { emailVerificationRequired?: boolean; email?: string } | null
+  const authRedirectState = location.state as { emailVerificationRequired?: boolean; email?: string; from?: unknown } | null
+  // Only in-app paths are accepted, so this can never redirect to another site.
+  const from = authRedirectState?.from
+  const returnTo = typeof from === 'string' && /^\/(app|admin|onboarding)([/?]|$)/.test(from) ? from : '/app'
   const wasRedirectedForVerification = Boolean(authRedirectState?.emailVerificationRequired)
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -131,6 +134,8 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           },
         })
         if (signUpError) throw signUpError
+        // Supabase hides duplicates by returning a user with no identities and sending no code.
+        if (data.user && data.user.identities?.length === 0) throw new Error('An account may already use this email. Log in or reset your password to continue.')
         if (data.session || data.user?.email_confirmed_at) {
           await client.auth.signOut()
           throw new Error('Email confirmation is not enabled for this Supabase project. Enable email confirmations before allowing new accounts to continue.')
@@ -154,7 +159,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           setConfirmationNeeded(true)
           throw new Error('Please verify your email address before logging in. Enter the six-digit code from your inbox, or request a new code below.')
         }
-        navigate('/app')
+        navigate(returnTo)
       }
     } catch (caught) {
       setError(authErrorMessage(caught))
