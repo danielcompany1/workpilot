@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
-import { emailSchema } from '../lib/validation'
+import { cleanEmailCode, emailSchema, isEmailCode } from '../lib/validation'
 import { requireSupabase } from '../lib/supabase'
 
 const COOLDOWN = 60
@@ -13,7 +13,7 @@ function codeError(error: unknown) {
   return 'We could not complete that. Check your connection and try again.'
 }
 
-/** Customers verify an email with a six-digit code. No password is needed. */
+/** Customers verify an email with an emailed code. No password is needed. */
 export function EmailCodeSignIn({ name = '', onVerified }: { name?: string; onVerified?: () => void }) {
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
@@ -42,7 +42,7 @@ export function EmailCodeSignIn({ name = '', onVerified }: { name?: string; onVe
     event.preventDefault()
     if (!sent) { await sendCode(); return }
     setError('')
-    if (!/^\d{6}$/.test(code)) { setError('Enter the six-digit code from your email.'); return }
+    if (!isEmailCode(code)) { setError('Enter the full code from your email.'); return }
     setBusy(true)
     try {
       const { data, error: verifyError } = await requireSupabase().auth.verifyOtp({ email: email.trim(), token: code, type: 'email' })
@@ -53,7 +53,7 @@ export function EmailCodeSignIn({ name = '', onVerified }: { name?: string; onVe
 
   return <form className="form-stack" onSubmit={submit}>
     <label>Email address<input type="email" autoComplete="email" value={email} onChange={event => { setEmail(event.target.value); setSent(false) }} placeholder="you@example.com" required disabled={busy}/></label>
-    {sent && <label>6-digit code<input className="otp-input" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={6} value={code} onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" disabled={busy}/><small className="field-hint">We sent it to {email.trim()}. Check spam if you do not see it.</small></label>}
+    {sent && <label>Verification code<input className="otp-input" inputMode="numeric" autoComplete="one-time-code" autoFocus value={code} onChange={event => setCode(cleanEmailCode(event.target.value))} placeholder="Enter code" disabled={busy}/><small className="field-hint">We sent it to {email.trim()}. Check spam if you do not see it.</small></label>}
     {error && <div className="alert alert-error" role="alert">{error}</div>}
     <button className="button button-primary" disabled={busy}>{busy ? 'Please wait…' : sent ? 'Verify email' : 'Send me a code'} <ArrowRight size={16}/></button>
     {sent && <button type="button" className="button button-outline" disabled={busy || cooldown > 0} onClick={() => void sendCode()}>{cooldown > 0 ? `Send a new code in ${cooldown}s` : 'Send a new code'}</button>}

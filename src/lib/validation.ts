@@ -21,3 +21,8 @@ export function validPostal(country: CountryCode, value: string) {
   if (country === 'US') return /^\d{5}(-\d{4})?$/.test(value.trim())
   return value.trim().length >= 2
 }
+
+/** Supabase can be set to send email codes of 6 to 10 digits, so accept any of them. */
+export const EMAIL_CODE_MAX_LENGTH = 10
+export const cleanEmailCode = (value: string) => value.replace(/\D/g, '').slice(0, EMAIL_CODE_MAX_LENGTH)
+export const isEmailCode = (value: string) => /^\d{6,10}$/.test(value)
