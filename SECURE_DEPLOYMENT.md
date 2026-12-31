@@ -34,9 +34,9 @@ To switch only the welcome email adapter to Resend later, set `MAIL_PROVIDER=res
 - `CORS_ALLOWED_ORIGINS`: comma-separated exact browser origins, including any authorized preview origin. Do not include paths or use `*`.
 - `RESEND_API_KEY` and `EMAIL_FROM` for booking notifications.
 
-Keep the service-role key and booking-notification Resend key in Supabase Function secrets. Keep the Gmail app password only in Vercel server environment variables for the welcome-email function. Never put any of these in source files or Vercel client environment variables. If a mail credential has appeared in a prompt, log, or screenshot, revoke it and create a replacement.
+Keep the service-role key and booking-notification Resend key in Supabase Function secrets. Job alert emails also need `MAIL_PROVIDER`, `GMAIL_SMTP_USER` and `GMAIL_SMTP_APP_PASSWORD` as Supabase Function secrets. Keep the Gmail app password only in Vercel server variables, Supabase Function secrets and Supabase Auth SMTP settings. Never put any of these in source files or Vercel client environment variables. If a mail credential has appeared in a prompt, log, or screenshot, revoke it and create a replacement.
 
-For local development of the Vercel API route, run the project through the Vercel CLI (`vercel dev`) with the server environment values configured locally. Plain `npm run dev` serves the Vite app but does not mount Vercel's `/api` functions.
+`npm run dev` also serves `/api/send-welcome-email`, using the server values in `.env.local`. Set `SITE_URL=http://localhost:5173` there.
 
 ## Database preflight and migration
 
@@ -91,7 +91,7 @@ alter table public.payments validate constraint payments_invoice_same_business_f
 ## Deploy Edge Functions and Vercel
 
 1. Set Supabase Function secrets listed above and allow only the production origin plus explicitly needed preview origins.
-2. Deploy `submit-booking`, `finalize-onboarding`, `invite-business-member`, and `admin-user-management` from the repository.
+2. Deploy `submit-booking`, `finalize-onboarding`, `invite-business-member`, `admin-user-management`, and `job-posts` from the repository.
 3. Set the Vercel production environment variables above, confirm Supabase Auth Site URL/redirect allowlist contains the production origin, and deploy the app.
 4. Verify response headers from Vercel for `/`, `/login`, `/auth/confirm`, `/b/<test-slug>`, and `/app`. Test registration, wrong and expired OTPs, resend cooldown, one welcome email, password recovery, team invite, public booking, booking photo access, and account removal in staging.
 5. Confirm admin accounts have MFA configured in Supabase Auth. Repository code does not enforce MFA or inspect the live Auth setting.

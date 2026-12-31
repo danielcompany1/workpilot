@@ -20,11 +20,11 @@ In Supabase Auth:
 
 - Enable email and password sign-in.
 - Keep email confirmation enabled. Set the project's Site URL to the production `SITE_URL`, then allow the exact production and local callback URLs ending in `/auth/confirm` and `/app`.
-- In Authentication → Email Templates → Confirm signup, use the subject in `supabase/templates/confirmation.subject` and HTML in `supabase/templates/confirmation.html`. The template uses Supabase's token-hash link so users can verify on another device or browser.
+- In Authentication → Email Templates → Confirm signup, use the subject in `supabase/templates/confirmation.subject` and HTML in `supabase/templates/confirmation.html`. Do the same for Magic link with `supabase/templates/magic_link.html`. Both send a six-digit code, not a link.
 - Set the sender name to `Workpilot` and configure a production SMTP provider with a verified sending domain. Add the provider's SPF and DKIM records before sending production mail.
 - Keep email verification enabled before businesses publish their booking pages.
 
-The platform admin page lists the user profiles counted by its Users total. Run `supabase db push` and `supabase functions deploy admin-user-management` to enable account controls. Suspending blocks future sign-ins and, through RLS, blocks access from existing sessions. Deleting an account uses Supabase's irreversible soft-delete mode: sign-in is disabled and business records are retained. A signed-in admin cannot manage their own account or another platform-admin account from this screen. The Jobs page supports free-form job types and has no application-level record cap. Migration `202612290003_workpilot_workspace_workflows.sql` safely adds the job fields if they are missing, validates the UI statuses and priorities, grants the existing RLS-protected workspace workflows, adds job save and team lookup functions, and reloads the PostgREST schema cache.
+The platform admin page lists the user profiles counted by its Users total. Run `supabase db push` and `supabase functions deploy admin-user-management` to enable account controls. Suspending blocks future sign-ins and, through RLS, blocks access from existing sessions. Remove blocks sign-in, clears personal details and keeps business records. Delete pending permanently deletes only an unverified account without a business. Suspended accounts can be reactivated. A signed-in admin cannot manage their own account or another platform-admin account from this screen. The Jobs page supports free-form job types and has no application-level record cap. Migration `202612290003_workpilot_workspace_workflows.sql` safely adds the job fields if they are missing, validates the UI statuses and priorities, grants the existing RLS-protected workspace workflows, adds job save and team lookup functions, and reloads the PostgREST schema cache.
 
 `SITE_URL` is read by Vite during development and builds. Set it to the local app origin for development and the HTTPS production origin in Vercel. The template loads `workpilot-logo.png` from that same origin.
 
@@ -34,6 +34,8 @@ Deploy the public booking Edge Function and set secrets in the Supabase project,
 supabase functions deploy finalize-onboarding
 supabase functions deploy submit-booking --no-verify-jwt
 supabase functions deploy invite-business-member
+supabase functions deploy admin-user-management
+supabase functions deploy job-posts
 supabase secrets set RESEND_API_KEY=... EMAIL_FROM='WorkPilot <bookings@example.com>' SITE_URL=https://your-production-domain
 ```
 
@@ -83,3 +85,17 @@ Push delivery requires a registered Expo device token. The Edge Function reads t
 ## Future Expo application
 
 When the web checks pass, add an Expo Router app that points to this same Supabase URL and anon key. It should reuse the existing `profiles`, `business_members`, `bookings`, `jobs`, `customers`, `quotes`, `invoices`, `payments`, `expenses`, `notifications` and `device_tokens` records and policies. Do not create a mobile database. Register Expo push tokens from an authenticated device session and route notification taps using the `bookingId` included by the Edge Function.
+
+## Customer job posts
+
+Customers post at `/post-job` and verify an email code before the job is published. `/jobs` is the public feed and `/my-jobs` is where customers compare offers. Providers use **Nearby jobs** in the dashboard and must switch themselves to Available to get alerts.
+
+Browser roles have no direct access to the job tables. All access goes through the SQL functions in `202612310001_workpilot_job_posts.sql`, and contact details are returned only to the customer and the accepted provider. Alert emails use Supabase Function secrets (`MAIL_PROVIDER`, `GMAIL_SMTP_USER`, `GMAIL_SMTP_APP_PASSWORD`). Add a new alert channel by writing rows with that channel to `job_alert_deliveries`.
+
+## Tests
+
+`npm test` runs the unit tests. The database tests need a local PostgreSQL server and create only databases named `wp_test_*`:
+
+```sh
+PGHOST=127.0.0.1 PGUSER=postgres bash tests/db/run.sh jobs   # also: accounts, race
+```

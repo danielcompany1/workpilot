@@ -6,6 +6,7 @@ const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261
 const bookingFunction = readFileSync(resolve(process.cwd(), 'supabase/functions/submit-booking/index.ts'), 'utf8')
 const httpHelpers = readFileSync(resolve(process.cwd(), 'supabase/functions/_shared/http.ts'), 'utf8')
 const adminFunction = readFileSync(resolve(process.cwd(), 'supabase/functions/admin-user-management/index.ts'), 'utf8')
+const accountMigration = readFileSync(resolve(process.cwd(), 'supabase/migrations/202612310002_workpilot_account_actions.sql'), 'utf8')
 const app = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8')
 const dashboard = readFileSync(resolve(process.cwd(), 'src/pages/DashboardPage.tsx'), 'utf8')
 const supabaseClient = readFileSync(resolve(process.cwd(), 'src/lib/supabase.ts'), 'utf8')
@@ -31,15 +32,13 @@ describe('security hardening migration and public endpoints', () => {
   })
 
   it('keeps standard removal recoverable and limits permanent deletion to unverified accounts without workspaces', () => {
-    expect(adminFunction).toContain('account_removed_at: new Date().toISOString()')
+    // Behaviour is covered against a real database in tests/db/accounts.test.sql.
     expect(adminFunction).toContain('updateUserById(userId, { ban_duration:')
-    expect(adminFunction).toContain("z.enum(['suspend', 'restore', 'delete'])")
-    expect(adminFunction).toContain('if (!pendingUser.email_confirmed_at)')
-    expect(adminFunction).toContain(".from('businesses')")
-    expect(adminFunction).toContain('auth.admin.deleteUser(userId, false)')
-    expect(adminFunction).toContain('Transfer that workspace to another owner first; no account was deleted.')
-    expect(dashboard).toContain("manageUser.mutate({action:'delete',pending,userId:user.user_id})")
-    expect(dashboard).toContain('Deploy the latest Supabase admin function to permanently delete its Auth login.')
+    expect(adminFunction).toContain("z.enum(['suspend', 'restore', 'remove', 'delete'])")
+    expect(adminFunction.indexOf('apply(true)')).toBeLessThan(adminFunction.indexOf('auth.admin.deleteUser(userId, false)'))
+    expect(accountMigration).toContain('This user owns a business.')
+    expect(accountMigration).toContain('on delete set null')
+    expect(dashboard).toContain("confirming.user.email")
   })
 
   it('requires active platform administrators for sensitive RPCs', () => {

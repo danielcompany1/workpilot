@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Your WorkPilot verification code</title>
+    <style>
+      @media only screen and (max-width: 600px) {
+        .email-shell { width: 100% !important; }
+        .email-card { padding: 28px 22px !important; }
+        .email-title { font-size: 27px !important; }
+        .otp-code { font-size: 34px !important; letter-spacing: 7px !important; }
+      }
+    </style>
+  </head>
+  <body style="margin:0;padding:0;background:#f5f7fb;font-family:Arial,Helvetica,sans-serif;color:#17213a;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;background:#f5f7fb;">
+      <tr><td align="center" style="padding:36px 14px;">
+        <table class="email-shell" role="presentation" width="560" cellspacing="0" cellpadding="0" border="0" style="width:560px;max-width:100%;border-collapse:separate;background:#fff;border:1px solid #e8ebf2;border-radius:16px;overflow:hidden;">
+          <tr><td class="email-card" style="padding:38px 42px 32px;">
+            <img src="{{ .SiteURL }}/workpilot-logo.png" width="204" alt="WorkPilot" style="display:block;width:204px;height:auto;max-width:100%;border:0;margin:0 0 30px;">
+            <p style="margin:0 0 9px;color:#5b6a88;font-size:11px;font-weight:700;letter-spacing:1.7px;text-transform:uppercase;">WORKPILOT</p>
+            <h1 class="email-title" style="margin:0 0 14px;color:#111c38;font-size:32px;line-height:1.2;letter-spacing:-.7px;">Your sign-in code</h1>
+            <p style="margin:0 0 23px;color:#65728a;font-size:15px;line-height:1.65;">WorkPilot keeps your bookings, customers and jobs together in one simple workspace. Use this secure code to verify your email address:</p>
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;margin:0 0 22px;background:#f4f6ff;border:1px solid #e3e9ff;border-radius:12px;">
+              <tr><td align="center" style="padding:22px 12px;">
+                <p style="margin:0 0 8px;color:#687794;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;">YOUR VERIFICATION CODE</p>
+                <p class="otp-code" style="margin:0;color:#18264a;font-family:Arial,Helvetica,sans-serif;font-size:38px;font-weight:700;letter-spacing:10px;line-height:1.3;">{{ .Token }}</p>
+              </td></tr>
+            </table>
+            <p style="margin:0 0 22px;color:#78839a;font-size:12px;line-height:1.65;">Enter this six-digit code on the WorkPilot verification page. It expires according to the current Supabase Auth email OTP settings.</p>
+            <p style="margin:0;padding-top:20px;border-top:1px solid #edf0f5;color:#8993a7;font-size:12px;line-height:1.6;">If you didn't create this account, ignore this email. Never share this code with anyone.</p>
+          </td></tr>
+          <tr><td style="padding:18px 42px;background:#fafbfe;border-top:1px solid #edf0f5;color:#929bad;font-size:11px;line-height:1.6;">
+            <strong style="color:#5b6881;">WorkPilot</strong> · A calmer way to manage service business work.<br>
+            <a href="{{ .SiteURL }}" style="color:#71809a;text-decoration:underline;">Visit WorkPilot</a> &nbsp;·&nbsp; <a href="mailto:hello@workpilot.app" style="color:#71809a;text-decoration:underline;">Contact support</a>
+          </td></tr>
+        </table>
+        <p style="margin:17px 0 0;color:#a2aabb;font-size:10px;line-height:1.5;">© WorkPilot. Helping service businesses stay organised.</p>
+      </td></tr>
+    </table>
+  </body>
+</html>
